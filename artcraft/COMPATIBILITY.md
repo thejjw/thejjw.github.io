@@ -16,7 +16,7 @@ Pages.
 | GridCraft   | 0.20.0 | 13.8 MiB | 37.1 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | DeckCraft   | 0.20.0 | 13.5 MiB | 36.8 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | PdfCraft    | 0.22.0 | 35.6 MiB | 65.9 MiB, plus 3.2 MiB OCR worker and 2.4 and 9.3 MiB models | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
-| FilmCraft   | 0.20.1 | 14.9 MiB | 47.7 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2, WebCodecs for video  | deployed, verified |
+| FilmCraft   | 0.21.1 | 22.4 MiB | 66.7 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2, WebCodecs for video  | deployed, verified |
 | SoundCraft  | 0.20.1 | 6.8 MiB | 18.2 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2, WebAudio for playback | deployed, verified |
 | WordCraft   | 0.18.1 | 21.5 MiB | 58.2 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 
