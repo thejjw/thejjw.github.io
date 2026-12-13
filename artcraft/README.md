@@ -1,13 +1,12 @@
 # ArtCraft Creative Suite on GitHub Pages
 
-This folder holds the deployment of nine upstream applications from the
+This folder holds the deployment of eight upstream applications from the
 [Storytold](https://github.com/storytold) organisation under this site's
 GitHub Pages deployment.
 
 | Application | Path            | Upstream                                                          |
 | ----------- | --------------- | ----------------------------------------------------------------- |
 | PhotoCraft  | `/photocraft/`  | [storytold/photocraft](https://github.com/storytold/photocraft)   |
-| VectorCraft | `/vectorcraft/` | [storytold/vectorcraft](https://github.com/storytold/vectorcraft) |
 | CADCraft    | `/cadcraft/`    | [storytold/cadcraft](https://github.com/storytold/cadcraft)       |
 | GridCraft   | `/gridcraft/`   | [storytold/gridcraft](https://github.com/storytold/gridcraft)     |
 | DeckCraft   | `/deckcraft/`   | [storytold/deckcraft](https://github.com/storytold/deckcraft)     |
@@ -16,13 +15,13 @@ GitHub Pages deployment.
 | SoundCraft  | `/soundcraft/`  | [storytold/soundcraft](https://github.com/storytold/soundcraft)   |
 | WordCraft   | `/wordcraft/`   | [storytold/wordcraft](https://github.com/storytold/wordcraft)     |
 
-The landing page at `/crafting/` groups nine browser tools and eleven
+The landing page at `/crafting/` groups eight browser tools and twelve
 additional projects by category. Entries in the manifest's `catalog` array
 link to GitHub. The build downloads only entries in `apps`.
 
 | Category | Additional projects on GitHub |
 | --- | --- |
-| Images, design and drafting | FigCraft, LightCraft, DesignCraft, FontCraft, StencilCraft, TextureCraft, MaterialCraft |
+| Images, design and drafting | VectorCraft, FigCraft, LightCraft, DesignCraft, FontCraft, StencilCraft, TextureCraft, MaterialCraft |
 | Video, audio and motion | EffectCraft, AniCraft, LoopCraft |
 | Utilities | Craft Anything |
 

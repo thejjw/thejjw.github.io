@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { makeSamplePdf, makeSamplePng, makeSampleSvg } from './samples.mjs';
+import { makeSamplePdf, makeSamplePng } from './samples.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const manifest = JSON.parse(
@@ -13,7 +13,6 @@ const siteBase = manifest.siteBase ?? '/';
 /** How each application signals that it finished starting up. */
 const READY = {
   photocraft: 'window.wasmBindings !== undefined',
-  vectorcraft: 'window.wasmBindings !== undefined',
   cadcraft: 'window.wasmBindings !== undefined',
   gridcraft: 'window.wasmBindings !== undefined',
   deckcraft: 'window.wasmBindings !== undefined',
@@ -38,16 +37,6 @@ const OPERATIONS = {
       bytes: Array.from(makeSamplePng()),
       name: 'sample.png',
       type: 'image/png',
-    }),
-    changed: 0.05,
-  },
-  vectorcraft: {
-    kind: 'drop',
-    what: 'an SVG file',
-    file: () => ({
-      bytes: Array.from(makeSampleSvg()),
-      name: 'sample.svg',
-      type: 'image/svg+xml',
     }),
     changed: 0.05,
   },

@@ -44,24 +44,6 @@
       "notes": "The app's WebAssembly ships gzip-compressed and split into parts, so it survives hosts with a 25 MiB file cap. Pinned at 0.16.0: the web builds of 0.17.0 and 0.24.6 have a packaging error that prevents startup (upstream storytold/photocraft#10017)."
     },
     {
-      "id": "vectorcraft",
-      "category": "design",
-      "name": "VectorCraft",
-      "accent": "#f472b6",
-      "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.vectorcraft.png",
-      "tag": "v0.24.1",
-      "version": "0.24.1",
-      "asset": "vectorcraft-web-0.24.1.zip",
-      "sha256": "de31befd175476f252e3563b4b1fdc6c887d5842b33fb7d1f5fdf007dc7633aa",
-      "repo": "https://github.com/storytold/vectorcraft",
-      "releaseUrl": "https://github.com/storytold/vectorcraft/releases/tag/v0.24.1",
-      "license": ["Apache-2.0", "MIT"],
-      "summary": "Vector graphics editor: paths, shapes, typography and a PDF backend for import and export.",
-      "requires": ["WebGPU or WebGL2"],
-      "status": "available",
-      "notes": "Large single WebAssembly module (about 97 MiB); extra fonts can be dropped into fonts/ next to the app."
-    },
-    {
       "id": "cadcraft",
       "category": "design",
       "name": "CADCraft",
@@ -192,6 +174,13 @@
     }
   ],
   "catalog": [
+    {
+      "id": "vectorcraft",
+      "category": "design",
+      "name": "VectorCraft",
+      "summary": "Draw paths and shapes, set type and import or export PDFs.",
+      "repo": "https://github.com/storytold/vectorcraft"
+    },
     {
       "id": "figcraft",
       "category": "design",

@@ -52,19 +52,6 @@ export function makeSamplePng(size = 64) {
   ]);
 }
 
-/** A small SVG drawing, built in memory. */
-export function makeSampleSvg() {
-  return Buffer.from(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160">
-  <rect width="240" height="160" fill="#1f2937"/>
-  <circle cx="120" cy="80" r="60" fill="#38bdf8"/>
-  <rect x="20" y="20" width="60" height="30" fill="#f472b6"/>
-</svg>
-`,
-    'utf8'
-  );
-}
-
 /** A one page PDF with a line of text, built in memory. */
 export function makeSamplePdf() {
   const objects = [

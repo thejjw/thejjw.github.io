@@ -11,7 +11,6 @@ Pages.
 | Application | Version | Release archive | WebAssembly                            | Isolation headers | Subdirectory             | Runtime                                | Status             |
 | ----------- | ------- | --------------- | -------------------------------------- | ----------------- | ------------------------ | -------------------------------------- | ------------------ |
 | PhotoCraft  | 0.16.0  | 11.6 MiB        | 11.5 MiB, gzipped and split into parts | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
-| VectorCraft | 0.24.1 | 36.6 MiB | 97.5 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | CADCraft    | 0.21.0 | 17.1 MiB | 46.1 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | GridCraft   | 0.20.0 | 13.8 MiB | 37.1 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | DeckCraft   | 0.20.0 | 13.5 MiB | 36.8 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
@@ -20,7 +19,7 @@ Pages.
 | SoundCraft  | 0.21.0 | 11.4 MiB | 29.9 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2, WebAudio for playback | deployed, verified |
 | WordCraft   | 0.19.1 | 23.7 MiB | 67.8 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 
-The [eleven additional projects](README.md) link to GitHub and have no
+The [twelve additional projects](README.md) link to GitHub and have no
 local build to test.
 
 None of the pinned applications requires cross-origin isolation. PdfCraft
@@ -58,7 +57,6 @@ the measured area does not change:
 | Application | Operation                                                       | Measured change          |
 | ----------- | --------------------------------------------------------------- | ------------------------ |
 | PhotoCraft  | drop a PNG on the canvas, the image opens                       | 96 % of the screen       |
-| VectorCraft | drop an SVG on the canvas, the drawing opens                    | 61 % of the screen       |
 | CADCraft    | the `LINE` command, then two points                             | 1.6 % of the screen      |
 | GridCraft   | type `42` into cell A1                                          | 2.1 % of the A1 region   |
 | DeckCraft   | click the second slide in the sidebar                           | 7.2 % of the screen      |
