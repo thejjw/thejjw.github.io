@@ -16,14 +16,17 @@ GitHub Pages deployment.
 | SoundCraft  | `/soundcraft/`  | [storytold/soundcraft](https://github.com/storytold/soundcraft)   |
 | WordCraft   | `/wordcraft/`   | [storytold/wordcraft](https://github.com/storytold/wordcraft)     |
 
-LightCraft, EffectCraft, DesignCraft and FigCraft are not deployed. They are
-listed in the manifest's `catalog` array instead, so the landing page can
-point at their repositories without publishing their builds.
+The landing page at `/crafting/` groups nine browser tools and eleven
+additional projects by category. Entries in the manifest's `catalog` array
+link to GitHub. The build downloads only entries in `apps`.
 
-The landing page lives at `/crafting/`. It groups the applications by the
-manifest's `categories` array ("Images, design and drafting", "Documents and
-presentations", "Video, audio and motion") and repeats the projects that are
-not deployed inside the matching group. The applications are the upstream
+| Category | Additional projects on GitHub |
+| --- | --- |
+| Images, design and drafting | FigCraft, LightCraft, DesignCraft, FontCraft, StencilCraft, TextureCraft, MaterialCraft |
+| Video, audio and motion | EffectCraft, AniCraft, LoopCraft |
+| Utilities | Craft Anything |
+
+The applications are the upstream
 release builds, unmodified and redistributed under their own licenses
 (Apache-2.0 and MIT). The icons on the landing page come from the same
 pinned upstream tags.
@@ -98,8 +101,10 @@ single application can be rolled back with `git revert`.
    `node scripts/artcraft/check-updates.mjs --apply --app <id>`. It rewrites
    `tag`, `version`, `asset`, `sha256` and `releaseUrl` of that entry. Then
    `npm run artcraft:fetch -- --app <id>`, which refuses an archive whose
-   checksum does not match the manifest, and also compares the manifest with
-   the `SHA256SUMS.txt` that upstream publishes.
+   checksum does not match the manifest. Compare the pin with the entry for
+   that exact archive in the release's `SHA256SUMS.txt`. The fetch script
+   reuses a checksum file per application, so an older cached file can lack
+   the new entry and skip this second check.
 2. **Read the release's `HOSTING.md`** (in `.artcraft/stage/<id>/`). GitHub
    Pages cannot set response headers, so an application that starts to need
    `SharedArrayBuffer`, WebAssembly threads or the COOP/COEP isolation

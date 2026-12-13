@@ -20,26 +20,24 @@ Pages.
 | SoundCraft  | 0.21.0 | 11.4 MiB | 29.9 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2, WebAudio for playback | deployed, verified |
 | WordCraft   | 0.19.1 | 23.7 MiB | 67.8 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 
-LightCraft, EffectCraft, DesignCraft and FigCraft are not part of this
-deployment and are not covered by the table; the landing page lists them in
-its "Not hosted here" catalog with a link to their repositories.
+The [eleven additional projects](README.md) link to GitHub and have no
+local build to test.
 
-"No isolation headers needed" is upstream's own statement for every
-application: none of them uses `SharedArrayBuffer`, WASM threads or any other
-feature that requires cross-origin isolation. No `Cross-Origin-Opener-Policy`
-or `Cross-Origin-Embedder-Policy` header is set, and no compatibility
-service worker is used.
+None of the pinned applications requires cross-origin isolation. PdfCraft
+recommends `Cross-Origin-Opener-Policy: same-origin` for additional protection
+when following links. GitHub Pages cannot set that header. PdfCraft itself
+opens document links with `noopener`.
 
 ## GitHub Pages constraints and how they are met
 
 | Constraint                 | Result                                                                                                                                                                     |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Static hosting only        | Every application is a static site. Files you open stay in the browser.                                                                                                    |
-| No custom response headers | The applications do not need any. Upstream's `.htaccess` and `_headers` files only set cache and MIME rules and are dropped from the build.                                |
+| No custom response headers | The applications do not need any. Upstream's `.htaccess` and `_headers` files are omitted from the build.                                |
 | WebAssembly content type   | GitHub Pages serves `.wasm` as `application/wasm`, which the streaming compiler needs. Verified on the live site.                                                          |
 | Unknown paths must be 404  | GitHub Pages answers unknown paths with 404, which is what upstream asks for, so a missing file is visible instead of hidden behind the portfolio page.                    |
-| File size limit            | The largest file is 64.3 MiB, below the 100 MiB limit of a published site.                                                                                                 |
-| Site size limit            | The applications add about 299 MiB to the site.                                                                                                                            |
+| Largest file               | VectorCraft ships a 97.5 MiB WebAssembly module.                                                                                                 |
+| Site size limit            | The nine builds total 478.9 MiB. The full site uses 948 MB of the 950 MB budget.                                                                                                                            |
 | Caching                    | GitHub Pages caches files with a stable name for a few minutes. A hard reload bypasses the cached copy.                                                                     |
 | Subdirectory deployment    | All applications load their assets through relative URLs, so they work under `/photocraft/` and the other paths.                                                           |
 
@@ -65,7 +63,7 @@ the measured area does not change:
 | GridCraft   | type `42` into cell A1                                          | 2.1 % of the A1 region   |
 | DeckCraft   | click the second slide in the sidebar                           | 7.2 % of the screen      |
 | PdfCraft    | drop a PDF on the canvas, the document opens                    | 29 % of the screen       |
-| FilmCraft   | click a clip in the timeline, the inspector fills in            | 4.2 % of the inspector   |
+| FilmCraft   | click a clip in the timeline, the inspector fills in            | 4.4 % of the inspector   |
 | SoundCraft  | press Space, the transport starts                               | 0.46 % of the screen     |
 | WordCraft   | click the "Blank document" tile, the document opens             | 89 % of the screen       |
 
@@ -108,10 +106,10 @@ of opening a document.
 
 ## Known limitations of this deployment
 
-- Only nine of the upstream applications are published here. LightCraft,
-  EffectCraft, DesignCraft and FigCraft were left out of this deployment by
-  choice; the landing page lists them with a link to their repositories
-  instead of a build.
+- The December 2026 refresh with all eight available upgrades would use
+  1,147 MB. To stay within budget we kept VectorCraft at 0.24.1 and selected
+  PdfCraft 0.22.0 and WordCraft 0.19.1. PhotoCraft remains at 0.16.0 due to
+  [the upstream packaging issue](https://github.com/storytold/photocraft/issues/10017).
 - The applications are community deployments of upstream projects. Upstream
   publishes the official binaries; this site only republishes the release
   builds of the tagged versions.
