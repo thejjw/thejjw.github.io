@@ -210,6 +210,22 @@ async function pixelDifference(helper, before, after) {
 }
 
 test.describe('landing page', () => {
+  test('distinguishes hosted tools from repository links on mobile and desktop', async ({ page }) => {
+    await page.goto(`${siteBase}crafting/`);
+    const ids = await page.locator('[data-app]').evaluateAll((cards) =>
+      cards.map((card) => card.dataset.app)
+    );
+    expect(new Set(ids).size).toBe(manifest.apps.length + manifest.catalog.length);
+    await expect(page.locator('.lede')).toContainText(
+      `Launch ${manifest.apps.length} open-source tools in your browser or explore ${manifest.catalog.length} more projects on GitHub`
+    );
+    await expect(page.locator('.catalog-card .launch, .grid:empty')).toHaveCount(0);
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({ width, height: 720 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  });
+
   test('lists every application with a working launch link', async ({
     page,
     request,
