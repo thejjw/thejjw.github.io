@@ -14,10 +14,10 @@ Pages.
 | CADCraft    | 0.21.0 | 17.1 MiB | 46.1 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | GridCraft   | 0.20.0 | 13.8 MiB | 37.1 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | DeckCraft   | 0.20.0 | 13.5 MiB | 36.8 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
-| PdfCraft    | 0.22.0 | 35.6 MiB | 65.9 MiB, plus 3.2 MiB OCR worker and 2.4 and 9.3 MiB models | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
+| PdfCraft    | 0.23.2 | 47.2 MiB | 111.2 MiB, plus 3.2 MiB OCR worker and 2.4 and 9.3 MiB models | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | FilmCraft   | 0.21.1 | 22.4 MiB | 66.7 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2, WebCodecs for video  | deployed, verified |
 | SoundCraft  | 0.21.0 | 11.4 MiB | 29.9 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2, WebAudio for playback | deployed, verified |
-| WordCraft   | 0.19.1 | 23.7 MiB | 67.8 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
+| WordCraft   | 0.21.0 | 42.0 MiB | 121.2 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 
 The [twelve additional projects](README.md) link to GitHub and have no
 local build to test.
@@ -35,8 +35,8 @@ opens document links with `noopener`.
 | No custom response headers | The applications do not need any. Upstream's `.htaccess` and `_headers` files are omitted from the build.                                |
 | WebAssembly content type   | GitHub Pages serves `.wasm` as `application/wasm`, which the streaming compiler needs. Verified on the live site.                                                          |
 | Unknown paths must be 404  | GitHub Pages answers unknown paths with 404, which is what upstream asks for, so a missing file is visible instead of hidden behind the portfolio page.                    |
-| Largest file               | VectorCraft ships a 97.5 MiB WebAssembly module.                                                                                                 |
-| Site size limit            | The nine builds total 478.9 MiB. The full site uses 948 MB of the 950 MB budget.                                                                                                                            |
+| Largest file               | WordCraft ships a 121.2 MiB WebAssembly module in the Pages artifact.                                                                                                 |
+| Site size limit            | The eight builds total 478.1 MiB. The full site uses 947 MB of the 950 MB budget.                                                                                                                            |
 | Caching                    | GitHub Pages caches files with a stable name for a few minutes. A hard reload bypasses the cached copy.                                                                     |
 | Subdirectory deployment    | All applications load their assets through relative URLs, so they work under `/photocraft/` and the other paths.                                                           |
 
@@ -60,10 +60,10 @@ the measured area does not change:
 | CADCraft    | the `LINE` command, then two points                             | 1.6 % of the screen      |
 | GridCraft   | type `42` into cell A1                                          | 2.1 % of the A1 region   |
 | DeckCraft   | click the second slide in the sidebar                           | 7.2 % of the screen      |
-| PdfCraft    | drop a PDF on the canvas, the document opens                    | 29 % of the screen       |
+| PdfCraft    | drop a PDF on the canvas, the document opens                    | 31 % of the screen       |
 | FilmCraft   | click a clip in the timeline, the inspector fills in            | 4.4 % of the inspector   |
 | SoundCraft  | press Space, the transport starts                               | 0.46 % of the screen     |
-| WordCraft   | click the "Blank document" tile, the document opens             | 89 % of the screen       |
+| WordCraft   | click the "Blank document" tile, the document opens             | 83 % of the screen       |
 
 The percentages are the values the last run of the suite reported against the
 pinned builds at 1280x720 with SwiftShader. Where the operation changes a
@@ -104,9 +104,8 @@ of opening a document.
 
 ## Known limitations of this deployment
 
-- The December 2026 refresh with all eight available upgrades would use
-  1,147 MB. To stay within budget we kept VectorCraft at 0.24.1 and selected
-  PdfCraft 0.22.0 and WordCraft 0.19.1. PhotoCraft remains at 0.16.0 due to
+- VectorCraft links to GitHub to leave room for the latest PdfCraft and
+  WordCraft releases. PhotoCraft remains at 0.16.0 due to
   [the upstream packaging issue](https://github.com/storytold/photocraft/issues/10017).
 - The applications are community deployments of upstream projects. Upstream
   publishes the official binaries; this site only republishes the release
