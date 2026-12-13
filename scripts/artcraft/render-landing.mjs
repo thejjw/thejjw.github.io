@@ -157,7 +157,8 @@ export async function renderLanding(outDir, options = {}) {
   // unknown category, or a category without entries, is a manifest error: the
   // build fails instead of filing an application into the wrong group.
   const categories = manifest.categories ?? [];
-  const entries = [...manifest.apps, ...(manifest.catalog ?? [])];
+  const catalog = manifest.catalog ?? [];
+  const entries = [...manifest.apps, ...catalog];
   const known = new Map(categories.map((category) => [category.id, category]));
   for (const entry of entries) {
     if (!entry.category) {
@@ -185,12 +186,12 @@ export async function renderLanding(outDir, options = {}) {
       .filter((app) => app.category === category.id)
       .map((app) => cardsById.get(app.id))
       .join('\n');
-    const notHosted = (manifest.catalog ?? [])
+    const notHosted = catalog
       .filter((entry) => entry.category === category.id)
       .map(catalogCard)
       .join('\n');
     const catalogBlock = notHosted
-      ? `      <p class="catalog-note">Not hosted here: these ArtCraft projects are not part of this deployment, the links go to their source repositories.</p>
+      ? `      <p class="catalog-note">Explore these projects on GitHub. They are not hosted here.</p>
       <ul class="catalog-list">
 ${notHosted}
       </ul>
@@ -199,9 +200,7 @@ ${notHosted}
     return `    <section class="group" data-category="${escape(category.id)}" aria-label="${escape(category.name)}">
       <h2>${escape(category.name)}</h2>
       <p class="group-lede">${escape(category.lede)}</p>
-      <div class="grid">
-${hosted}
-      </div>
+${hosted ? `      <div class="grid">\n${hosted}\n      </div>` : ''}
 ${catalogBlock}    </section>`;
   }
 
@@ -215,7 +214,7 @@ ${catalogBlock}    </section>`;
   <title>ArtCraft Creative Suite</title>
   <meta name="description" content="${escape(
     listNames(manifest.apps.map((app) => app.name))
-  )} running in the browser as WebAssembly.">
+  )} run in your browser. Discover ${catalog.length} more ArtCraft projects on GitHub.">
   <link rel="stylesheet" href="crafting.css">
 </head>
 <body>
@@ -223,9 +222,9 @@ ${catalogBlock}    </section>`;
     <p class="eyebrow"><a href="${escape(siteBase)}">&larr; Back to the site</a></p>
     <h1>ArtCraft Creative Suite</h1>
     <p class="lede">
-      ${manifest.apps.length} open-source creative tools, each running entirely in
-      your browser as WebAssembly. Nothing is uploaded: files you open stay on
-      your device.
+      Launch ${manifest.apps.length} open-source tools in your browser or explore
+      ${catalog.length} more projects on GitHub. Files you open in the
+      browser tools stay on your device.
     </p>
   </header>
 

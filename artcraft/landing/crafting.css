@@ -109,7 +109,6 @@ h1 {
   border-radius: 999px;
   color: var(--muted);
   font-size: 0.75rem;
-  white-space: nowrap;
 }
 
 .badge.version {
@@ -253,7 +252,8 @@ footer {
 }
 
 @media (max-width: 480px) {
-  .grid {
+  .grid,
+  .catalog-list {
     grid-template-columns: 1fr;
   }
 }
