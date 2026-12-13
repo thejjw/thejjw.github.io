@@ -12,7 +12,7 @@ Pages.
 | ----------- | ------- | --------------- | -------------------------------------- | ----------------- | ------------------------ | -------------------------------------- | ------------------ |
 | PhotoCraft  | 0.16.0  | 11.6 MiB        | 11.5 MiB, gzipped and split into parts | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | VectorCraft | 0.24.1 | 36.6 MiB | 97.5 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
-| CADCraft    | 0.20.1 | 10.9 MiB | 29.5 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
+| CADCraft    | 0.21.0 | 17.1 MiB | 46.1 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | GridCraft   | 0.19.1 | 9.2 MiB | 25.1 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | DeckCraft   | 0.18.1 | 11.4 MiB | 31.6 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | PdfCraft    | 0.21.1 | 32.8 MiB | 57.8 MiB, one file (plus 3.2 MiB OCR wasm, 9.3 MiB model) | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
