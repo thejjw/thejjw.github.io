@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#86c7cd"/><stop offset=".65" stop-color="#ffe0a9"/><stop offset="1" stop-color="#ffa578"/>
+  </linearGradient>
+  <linearGradient id="lake" x2="0" y2="1">
+    <stop stop-color="#88cec5"/><stop offset="1" stop-color="#287687"/>
+  </linearGradient>
+  <path fill="url(#sky)" d="M0 0h800v400H0z"/>
+  <circle fill="#fb633e" cx="514" cy="215" r="96"/>
+  <path fill="#e69776" d="M0 300 140 215 330 264 410 232 553 294 710 200 800 240V400H0"/>
+  <path fill="#468a94" d="M0 192 96 222 245 98 360 217 527 344H0"/>
+  <path fill="#fff1ce" d="m151 176 94-78 83 86-51-28-14 20-31-31-36 39 2-24z"/>
+  <path fill="#235867" d="M800 146 720 208 665 227 606 288 476 345H800M0 218 121 265 188 268 402 348H0"/>
+  <path fill="url(#lake)" d="M0 344H800V600H0z"/>
+  <path fill="#ffe4a1" d="M430 345h168l-129 8 85 4-126 6 180 6-152 6 91 4-33 3-114-9 63-5-69-9 68-6zm27 47 125 3-92 5zm7 24 55-5 73 6zm-19 23 109-5-45 8z"/>
+  <path fill="#103e4b" d="M0 285 80 316 202 347 292 356H0M800 280 617 333 568 348H800M0 468 70 477 136 519 283 546 354 600H0M800 523 644 562 561 600H800"/>
+  <path id="pine" fill="#103e4b" d="M64 204 44 262h11l-23 45h15l-30 37h94l-30-37h15l-23-45h11z"/>
+  <use href="#pine" transform="translate(78 118) scale(.67)"/><use href="#pine" transform="translate(660 30) scale(.91)"/>
+  <use href="#pine" transform="translate(12 41) scale(1.52)"/><use href="#pine" transform="translate(133 238) scale(.9)"/>
+  <path d="M403 121q15-3 22 7 4-13 18-15m-68 29q9-2 13 5 3-8 11-9" fill="none" stroke="#103e4b" stroke-width="4" stroke-linecap="round"/>
+</svg>
