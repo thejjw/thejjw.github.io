@@ -68,6 +68,24 @@
   </main>
   <dialog id="stats" aria-labelledby="stats-title">
     <div class="actions"><h2 id="stats-title">Session stats</h2><button id="close">Close</button></div>
+    <section id="budget">
+      <label for="context">Input limit</label>
+      <select id="context" aria-describedby="guidance"></select>
+      <p id="positions"></p>
+      <dl>
+        <dt>State at full context</dt><dd id="projected"></dd>
+        <dt>Weights + two states</dt><dd id="working"></dd>
+      </dl>
+      <p id="guidance" role="status"></p>
+      <details>
+        <summary>How to read this estimate</summary>
+        <p id="device"></p>
+        <p id="weights"></p>
+        <p>The decoder can hold both old and new states during a step. This estimate excludes temporary buffers, runtime overhead and download copies. Neither system RAM, JS heap nor a single buffer limit tells us how much GPU memory is free.</p>
+        <p>Applies to the next message in all chats on this browser. The newest complete turns that fit are replayed, including images. Older turns remain saved.</p>
+      </details>
+    </section>
+    <h3>Latest reply</h3>
     <dl>
       <dt>Chat turns</dt><dd id="count">0</dd>
       <dt>Input tokens</dt><dd id="input">—</dd>
@@ -76,7 +94,7 @@
       <dt>First token</dt><dd id="latency">—</dd>
       <dt>Decode speed</dt><dd id="rate">—</dd>
     </dl>
-    <p>Latest reply. Timing excludes model loading. This browser uses up to 8,192 input tokens (including history and images) and 512 output tokens per reply. Older turns stay saved outside this window.</p>
+    <p>Timing excludes model loading.</p>
     <h3>Model files</h3>
     <p id="total">None loaded</p><ul id="files"></ul>
     <h3>Memory</h3>

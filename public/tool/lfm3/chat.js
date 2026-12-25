@@ -1,5 +1,6 @@
 import { maxImages, maxTurns, prepareImage, readChat, saveChat } from './transcript.js';
 import { chats, createChat, remove, restore, save, select } from './sessions.js';
+import { decoderBytes, defaultInput, inputLimits, replyLimit, stateBytes, visionBytes } from './context.js';
 
 // Imported answers and model output are untrusted. Never enable raw HTML or
 // remote Markdown images, which could send conversation data off the page.
@@ -65,6 +66,51 @@ let current, turns = [], attachment, worker, pending, reply, lastPaint = 0;
 let supported = false, busy = false, generating = false;
 const bytes = n => n >= 1e6 ? `${(n / 1e6).toFixed(2)} MB` : `${n.toLocaleString()} B`;
 
+const context = $('context');
+let bufferLimit = 0;
+for (const limit of inputLimits) {
+  const label = limit === defaultInput ? ' (default)' : limit > defaultInput ? ' (experimental)' : '';
+  context.add(new Option(limit.toLocaleString() + label, String(limit)));
+}
+context.value = String(defaultInput);
+try {
+  const saved = Number(localStorage.getItem('lfm3.inputLimit'));
+  if (inputLimits.includes(saved)) context.value = String(saved);
+} catch { /* Retain the default in storage-restricted browsers. */ }
+
+function budget() {
+  const limit = Number(context.value);
+  const total = limit + replyLimit;
+  const state = stateBytes(total);
+  const vision = attachment || pending?.image || files.has('vision_encoder_q8.onnx_data') || turns.some(turn => turn.image);
+  const weights = decoderBytes + (vision ? visionBytes : 0);
+  const estimate = weights + 2 * state;
+  const ram = navigator.deviceMemory;
+  $('positions').textContent = `${limit.toLocaleString()} input + ${replyLimit} reply = ${total.toLocaleString()} tokens maximum.`;
+  $('projected').textContent = bytes(state);
+  $('working').textContent = bytes(estimate);
+  $('weights').textContent = `Includes ${bytes(weights)} of ${vision ? 'decoder and vision' : 'decoder'} weight files. State grows by 22 KiB per token plus fixed convolution history. Short chats use less.`;
+  $('device').textContent = `Reported system RAM: ${ram ? `about ${ram} GiB` : 'unavailable'}. WebGPU single-buffer ceiling: ${bufferLimit ? bytes(bufferLimit) : 'unavailable'}.`;
+  // Coarse system RAM is a pressure signal, not an allocation guarantee.
+  const pressure = ram && estimate > ram * 1024 ** 3 / 3;
+  const aboveDefault = limit > defaultInput;
+  $('guidance').classList.toggle('warning', !supported || pressure || aboveDefault);
+  if (!supported) {
+    $('guidance').textContent = 'Compatible WebGPU adapter unavailable. Changing context cannot enable WebGPU.';
+  } else if (pressure) {
+    $('guidance').textContent = `This estimate exceeds a third of the reported ${ram} GiB of system RAM. Try 2,048 first or use a device with more memory.`;
+  } else if (aboveDefault) {
+    $('guidance').textContent = 'Experimental. Long chats can be slow or exhaust GPU memory. Increase one step at a time and lower the limit if generation fails.';
+  } else {
+    $('guidance').textContent = 'Start at 8,192. Lower this if replies slow down or memory runs low. Raise it only if you need more history.';
+  }
+}
+context.onchange = () => {
+  budget();
+  try { localStorage.setItem('lfm3.inputLimit', context.value); }
+  catch { $('guidance').textContent += ' Saved for this tab only.'; }
+};
+
 function report(text, error = false) {
   $('status').textContent = text;
   $('status').classList.toggle('error', error);
@@ -74,6 +120,8 @@ function controls(active = false) {
   busy = active;
   for (const id of ['new', 'import', 'choose', 'sample', 'clear', 'remove', 'question', 'threads']) $(id).disabled = active;
   $('sessions').inert = active;
+  context.disabled = active;
+  if ($('stats').open) budget();
   $('send').disabled = active || !supported;
   $('send').hidden = !!pending;
   $('stop').hidden = !pending;
@@ -92,6 +140,7 @@ function browse(show) {
 $('threads').onclick = () => browse(!document.body.classList.contains('browsing'));
 $('toggle').onclick = () => {
   memory();
+  budget();
   $('stats').showModal();
 };
 $('close').onclick = () => $('stats').close();
@@ -404,10 +453,10 @@ question.form.onsubmit = event => {
   $('stop').focus();
   report('Preparing conversation...');
   try {
-    worker ??= new Worker('./inference.js', { type: 'module' });
+    worker ??= new Worker('./inference.js?context=1', { type: 'module' });
     worker.onerror = event => failed(event.message || 'Check your connection and retry.');
     worker.onmessage = receive;
-    worker.postMessage({ turns: [...turns, pending] });
+    worker.postMessage({ turns: [...turns, pending], inputLimit: Number(context.value), bufferLimit });
   } catch (error) { failed(error.message); }
 };
 
@@ -415,7 +464,8 @@ controls(true);
 openChat(await restore());
 try {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
-  supported = adapter?.features.has('shader-f16') && adapter.limits.maxStorageBufferBindingSize >= 262144000 && adapter.limits.maxBufferSize >= 262144000;
+  if (adapter) bufferLimit = Math.min(adapter.limits.maxStorageBufferBindingSize, adapter.limits.maxBufferSize);
+  supported = adapter?.features.has('shader-f16') && bufferLimit >= 262144000;
 } catch { /* The browser can deny GPU access. */ }
 controls();
 if (!supported) $('requirements').textContent = 'Requires WebGPU with shader-f16 and 250 MiB buffers. Try Chrome or Edge with hardware acceleration.';

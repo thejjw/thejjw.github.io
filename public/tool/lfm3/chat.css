@@ -42,6 +42,12 @@ aside { grid-area: stats; overflow: auto; background: light-dark(#eef5f4, #16262
 dialog { background: var(--surface); color: inherit; font-size: .94rem; width: min(28rem, 94vw); max-height: 85dvh; border: 1px solid var(--line); border-radius: 1rem; padding: 1.35rem }
 dialog::backdrop { background: #132f3455 }
 #close { margin-left: auto }
+#budget { background: light-dark(#eef5f4, #16262b); padding: 1rem; border-radius: .7rem }
+#budget label { font-weight: 610 }
+#context { float: right; max-width: 66%; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: .4rem; padding: .25rem }
+#positions { clear: both; padding-top: .5rem }
+#budget details { margin-bottom: 0 }
+#guidance.warning { color: var(--warning) }
 dl { display: grid; grid-template-columns: 1fr auto; gap: .45rem; margin: .75rem 0 }
 dd { text-align: right; font-variant-numeric: tabular-nums }
 dialog p, small, #status, #notice, #files { color: var(--muted); font-size: .875rem }
@@ -87,6 +93,9 @@ textarea { display: block; width: 100%; resize: vertical; max-height: 24vh; bord
 #status.error, #notice { color: var(--warning) }
 #status:empty { display: none }
 #requirements { text-align: center; color: var(--muted); font-size: .85rem; padding-bottom: .4rem }
+@media (max-width: 27rem) {
+  #context { display: block; float: none; width: 100%; max-width: none; margin-top: .35rem }
+}
 @media (max-width: 50rem) {
   body { grid-template: 'header' auto 'chat' minmax(0, 1fr) / 100% }
   header { padding: .7rem 4% }

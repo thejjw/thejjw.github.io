@@ -1,5 +1,6 @@
 import * as ort from 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.bundle.min.mjs';
 import { Tokenizer } from 'https://cdn.jsdelivr.net/npm/@huggingface/tokenizers@0.3.0/dist/tokenizers.mjs';
+import { decoderBytes, visionBytes, prefillSize, replyLimit } from './context.js';
 
 // Pin the tokenizer, graph signatures and external weights together.
 const root = 'https://huggingface.co/LiquidAI/LFM3-VL-2B-ONNX/resolve/0c5aadd2510ffacb6ad7f6f5a3606ba658ac1e88/';
@@ -113,7 +114,7 @@ function literal(text) {
 }
 
 // Keep a suffix of complete turns. Replaying it works identically after import.
-function context(turns) {
+function context(turns, inputLimit) {
   const chunks = [], images = [];
   let length = 1;
   for (let i = turns.length - 1; i >= 0; i--) {
@@ -122,7 +123,7 @@ function context(turns) {
     const prompt = `<|im_start|>user\n${media}${literal(question)}<|im_end|>\n<|im_start|>assistant\n<think></think>` +
       (answer ? `${literal(answer)}<|im_end|>\n` : '');
     const { ids } = tokenizer.encode(prompt, { add_special_tokens: false });
-    if (length + ids.length > 8192) break;
+    if (length + ids.length > inputLimit) break;
     length += ids.length;
     chunks.unshift(ids);
     if (image) images.unshift(image);
@@ -146,10 +147,10 @@ async function encodeImages(images) {
   return features;
 }
 
-async function answer(turns) {
-  const { tokens, images, omitted } = context(turns);
+async function answer(turns, inputLimit, bufferLimit) {
+  const { tokens, images, omitted } = context(turns, inputLimit);
   if (omitted === turns.length) {
-    postMessage({ rejected: 'This message exceeds 8,192 tokens. Shorten it and retry.' });
+    postMessage({ rejected: `This message exceeds ${inputLimit.toLocaleString()} input tokens. Shorten it or raise the limit in Stats.` });
     return;
   }
   const imageTokens = images.reduce((sum, image) => sum + image.rows, 0);
@@ -159,7 +160,7 @@ async function answer(turns) {
   }
   if (images.length && !vision) {
     try {
-      vision = await session('vision_encoder_q8', 196153344);
+      vision = await session('vision_encoder_q8', visionBytes);
     } catch (error) {
       postMessage({ rejected: `Could not load vision: ${error.message}. Retry or remove the image.` });
       return;
@@ -177,10 +178,12 @@ async function answer(turns) {
   const keep = new ort.Tensor('int64', [1n], [1]);
   const generated = [], seen = new Set();
   let past = 0, row = 0;
-  while (!stopped && generated.length < 512) {
+  while (!stopped && generated.length < replyLimit) {
     // WebGPU prefill is limited to 1,024 tokens. ScatterND needs exactly
     // the feature rows for the image placeholders in the current chunk.
-    const ids = past < tokens.length ? tokens.slice(past, past + 512) : [generated.at(-1)];
+    const ids = past < tokens.length
+      ? tokens.slice(past, past + prefillSize(past, bufferLimit))
+      : [generated.at(-1)];
     const start = row;
     for (const id of ids) if (id === 125030) row++;
     const features = row === start ? empty : new ort.Tensor('float32',
@@ -222,12 +225,13 @@ async function answer(turns) {
     });
   }
   for (const tensor of Object.values(state)) tensor.dispose();
-  postMessage({ done: true, stopped, capped: !stopped && generated.length === 512, status: stopped ? 'Stopped. Model ready.' :
-    generated.length === 512 ? 'Stopped at 512 tokens.' : 'Model ready.' });
+  const capped = !stopped && generated.length === replyLimit;
+  postMessage({ done: true, stopped, capped, status: stopped ? 'Stopped. Model ready.' :
+    capped ? `Stopped at ${replyLimit} tokens.` : 'Model ready.' });
 }
 
 // Keep the loaded sessions when stopping generation, but not during download.
-self.onmessage = async ({ data: { turns, stop } }) => {
+self.onmessage = async ({ data: { turns, stop, inputLimit, bufferLimit } }) => {
   stopped = !!stop;
   if (stopped) return;
   try {
@@ -241,9 +245,9 @@ self.onmessage = async ({ data: { turns, stop } }) => {
       }
       const json = async path => JSON.parse(new TextDecoder().decode(await download(path)));
       tokenizer = new Tokenizer(await json('tokenizer.json'), await json('tokenizer_config.json'));
-      decoder = await session('decoder_q4f16', 1314248704);
+      decoder = await session('decoder_q4f16', decoderBytes);
     }
-    await answer(turns);
+    await answer(turns, inputLimit, bufferLimit);
   } catch (error) {
     postMessage({ error: error.message || String(error) });
   }
