@@ -1,0 +1,66 @@
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0; color: #142f34; background: #fcfdfd; font: 1rem/1.5 'Instrument Sans', system-ui, sans-serif;
+  display: grid; height: 100dvh; grid-template: 'header header' auto 'stats chat' minmax(0, 1fr) / 20rem minmax(0, 1fr);
+}
+h1, h2, h3, p, dl, dd, ul { margin: 0 }
+h1, h2, h3, button, strong, summary, dd { font-weight: 610 }
+h1 { font-size: 1.3rem; letter-spacing: -.03em }
+h2 { font-size: 1.14rem }
+h3 { font-size: 1rem; margin-top: 1.4rem }
+a { color: #14615e; text-underline-offset: .2em }
+button, textarea { color: inherit; font: inherit }
+button, summary { cursor: pointer }
+button { background: transparent; border: 1px solid #b6cbcc; border-radius: .6rem; padding: .52rem .85rem; font-weight: 560; font-size: .94rem }
+button:disabled { opacity: .5; cursor: default }
+button:hover:enabled { border-color: #095553; box-shadow: 0 2px 6px #0734341a }
+:focus-visible { outline: 3px solid #287ac1; outline-offset: 2px }
+header, nav, .actions, #attachment, #sample { display: flex; gap: .6rem; align-items: center }
+header { grid-area: header; padding: 1rem 1.5rem; border-bottom: 1px solid #d6e2e1; justify-content: space-between; flex-wrap: wrap }
+#toggle { display: none }
+aside { grid-area: stats; overflow: auto; background: #eef5f4; padding: 1.5rem; border-right: 1px solid #d6e2e1; font-size: .94rem }
+dl { display: grid; grid-template-columns: 1fr auto; gap: .45rem; margin: .75rem 0 }
+dd { text-align: right; font-variant-numeric: tabular-nums }
+aside p, small, #status, #notice, #files { color: #476065; font-size: .875rem }
+aside p { margin: .4rem 0 .8rem }
+aside .actions { flex-wrap: wrap; margin: 1rem 0 }
+aside button { font-size: .875rem; padding: .5rem .7rem }
+details { margin: 1rem 0 }
+ul { list-style: none; padding: 0; overflow-wrap: anywhere }
+li { margin-bottom: .55rem }
+main { grid-area: chat; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0 }
+#scroll { overflow: auto; padding: 1.5rem 0; overflow-anchor: none }
+#messages, form, #welcome { width: min(47rem, 92%); margin-inline: auto }
+#welcome { margin-top: min(15vh, 9rem); text-align: center }
+#welcome h2 { font-size: clamp(1.6rem, 4vw, 2.5rem); line-height: 1.15; letter-spacing: -.035em }
+#welcome p { max-width: 26rem; margin: .8rem auto; color: #476065 }
+#sample { margin: 1.5rem auto; padding: .45rem 1rem .45rem .45rem }
+#sample img { width: 4rem; border-radius: .35rem }
+article { width: fit-content; max-width: 100%; margin-bottom: 1.5rem; overflow-wrap: anywhere }
+article p { white-space: pre-wrap; line-height: 1.65 }
+article img { display: block; max-height: 15rem; max-width: 100%; border-radius: .5rem; margin: .5rem 0 }
+.user { margin-left: auto; background: #e1f1ed; border-radius: 1.1rem 1.1rem .25rem 1.1rem; padding: .8rem 1.15rem; max-width: 88% }
+article button { border: none; margin-left: .5rem; padding: .2rem .5rem; color: #14615e; font-size: .84rem }
+form { padding: .5rem 0 1rem }
+#composer { border: 1px solid #a8bebe; border-radius: 1rem; padding: .85rem; background: white; box-shadow: 0 4px 20px #143e4210 }
+#composer:focus-within { border-color: #136b64 }
+textarea { display: block; width: 100%; resize: vertical; max-height: 24vh; border: none; margin-bottom: .6rem; padding: .2rem; background: inherit }
+#attachment img { max-width: 6rem; max-height: 10vh; border-radius: .5rem }
+.ts-button { background: #00645d; color: white; border-color: transparent; margin-left: auto; padding-inline: 1.45rem }
+#status, #notice { margin: .55rem 0; text-align: center; overflow-wrap: anywhere; max-height: 12vh; overflow: auto }
+#status.error, #notice { color: #973b14 }
+#status:empty { display: none }
+#requirements { text-align: center; color: #476065; font-size: .85rem; padding-bottom: .4rem }
+@media (max-width: 50rem) {
+  body { grid-template: 'header' auto 'chat' minmax(0, 1fr) / 100% }
+  header { padding: .7rem 4% }
+  #toggle { display: block }
+  aside { display: none; grid-area: chat; border: none }
+  body.inspect aside { display: block }
+  body.inspect main, .actions small { display: none }
+  nav { gap: .35rem; flex-wrap: wrap }
+  button { padding: .5rem .65rem }
+  form { padding-bottom: env(safe-area-inset-bottom, 0) }
+  #welcome { margin-top: 5vh }
+}

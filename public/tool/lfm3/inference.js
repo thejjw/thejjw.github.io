@@ -15,32 +15,34 @@ async function download(path, size) {
   const response = saved ?? await fetch(url, { credentials: 'omit' });
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
   const writing = !saved && cache?.put(url, response.clone()).catch(() => {});
-  if (!size) {
-    await writing;
-    return response;
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0, last = 0;
-  for await (const chunk of response.body) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-    if (performance.now() - last > 150) {
-      postMessage({ status: `${saved ? 'Reading' : 'Downloading'} ${path.split('/')[1]}: ${Math.floor(offset / 1e6)} / ${Math.ceil(size / 1e6)} MB` });
-      last = performance.now();
+  const name = path.split('/').pop();
+  const bytes = size ? new Uint8Array(size) : new Uint8Array(await response.arrayBuffer());
+  if (size) {
+    let offset = 0, last = 0;
+    for await (const chunk of response.body) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+      if (performance.now() - last > 150) {
+        postMessage({ status: `${saved ? 'Reading' : 'Downloading'} ${name}: ${Math.floor(offset / 1e6)} / ${Math.ceil(size / 1e6)} MB` });
+        last = performance.now();
+      }
     }
+    await writing;
+    if (offset !== size) {
+      await cache?.delete(url);
+      throw new Error(`Incomplete download: ${path}. Please retry.`);
+    }
+  } else {
+    await writing;
   }
-  await writing;
-  if (offset !== size) {
-    await cache?.delete(url);
-    throw new Error(`Incomplete download: ${path}. Please retry.`);
-  }
+  postMessage({ file: { name, bytes: bytes.length, cached: !!saved } });
   return bytes;
 }
 
 // Load one graph at a time to limit peak memory during GPU initialization.
 async function session(name, size) {
   const file = name + '.onnx';
-  const graph = await (await download('onnx/' + file)).arrayBuffer();
+  const graph = await download('onnx/' + file);
   const path = file + '_data';
   const data = await download('onnx/' + path, size);
   postMessage({ status: `Starting ${name} on WebGPU...` });
@@ -54,10 +56,7 @@ async function session(name, size) {
 
 // Group 16px patches in 2x2 blocks, repeating each RGB plane for two frames.
 function pixels(image) {
-  const area = image.width * image.height;
-  const scale = Math.sqrt(Math.min(768 ** 2, Math.max(256 ** 2, area)) / area);
-  const blocks = n => Math.max(1, Math.min(64, Math.round(n * scale / 32)));
-  const w = blocks(image.width), h = blocks(image.height);
+  const w = image.width / 32, h = image.height / 32;
   const canvas = new OffscreenCanvas(w * 32, h * 32);
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = 'white';
@@ -108,13 +107,68 @@ function nextToken(scores, seen) {
   return best;
 }
 
-async function answer(image, question) {
-  postMessage({ ready: true, status: 'Reading image...' });
-  const { image_features } = await vision.run({ pixel_values: pixels(image) });
-  const prompt = '<|startoftext|><|im_start|>user\n<|vision_start|>' +
-    '<|image|>'.repeat(image_features.dims[0]) + '<|vision_end|>' + question +
-    '<|im_end|>\n<|im_start|>assistant\n<think></think>';
-  const { ids: tokens } = tokenizer.encode(prompt, { add_special_tokens: false });
+// Break literal tokenizer controls in both roles without changing displayed/exported text.
+function literal(text) {
+  return text.trim().replace(/<(?=\||\/?(?:think|image|tools?|tool_call|function|parameter|tool_response|additional_tools)[>=])/g, '<\u200b');
+}
+
+// Keep a suffix of complete turns. Replaying it works identically after import.
+function context(turns) {
+  const chunks = [], images = [];
+  let length = 1;
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const { question, answer, image } = turns[i];
+    const media = image ? '<|vision_start|>' + '<|image|>'.repeat(image.rows) + '<|vision_end|>' : '';
+    const prompt = `<|im_start|>user\n${media}${literal(question)}<|im_end|>\n<|im_start|>assistant\n<think></think>` +
+      (answer ? `${literal(answer)}<|im_end|>\n` : '');
+    const { ids } = tokenizer.encode(prompt, { add_special_tokens: false });
+    if (length + ids.length > 8192) break;
+    length += ids.length;
+    chunks.unshift(ids);
+    if (image) images.unshift(image);
+  }
+  return { tokens: [124894, ...chunks.flat()], images, omitted: turns.length - chunks.length };
+}
+
+// The decoder consumes image rows in exactly the order of the placeholders.
+async function encodeImages(images) {
+  const rows = images.reduce((sum, image) => sum + image.rows, 0);
+  const features = new Float32Array(rows * 2048);
+  let offset = 0;
+  for (const image of images) {
+    if (stopped) break;
+    const bitmap = await createImageBitmap(image.blob);
+    const { image_features } = await vision.run({ pixel_values: pixels(bitmap) });
+    features.set(image_features.data, offset);
+    offset += image_features.data.length;
+    image_features.dispose();
+  }
+  return features;
+}
+
+async function answer(turns) {
+  const { tokens, images, omitted } = context(turns);
+  if (omitted === turns.length) {
+    postMessage({ rejected: 'This message exceeds 8,192 tokens. Shorten it and retry.' });
+    return;
+  }
+  const imageTokens = images.reduce((sum, image) => sum + image.rows, 0);
+  if (tokens.reduce((n, id) => n + Number(id === 125030), 0) !== imageTokens || tokens.includes(125029)) {
+    postMessage({ rejected: 'Invalid media markers in conversation.' });
+    return;
+  }
+  if (images.length && !vision) {
+    try {
+      vision = await session('vision_encoder_q8', 196153344);
+    } catch (error) {
+      postMessage({ rejected: `Could not load vision: ${error.message}. Retry or remove the image.` });
+      return;
+    }
+  }
+  const startTime = performance.now();
+  postMessage({ ready: true, input: tokens.length, imageTokens, omitted, status: images.length ? 'Reading images...' : 'Processing conversation...' });
+  const imageData = await encodeImages(images);
+  let firstToken;
   const state = initialState();
   const cacheNames = Object.keys(state).map(name => [
     name, name.replace('past_key_values.', 'present.').replace('past_conv.', 'present_conv.'),
@@ -123,15 +177,14 @@ async function answer(image, question) {
   const keep = new ort.Tensor('int64', [1n], [1]);
   const generated = [], seen = new Set();
   let past = 0, row = 0;
-  postMessage({ status: 'Writing answer...' });
   while (!stopped && generated.length < 512) {
     // WebGPU prefill is limited to 1,024 tokens. ScatterND needs exactly
     // the feature rows for the image placeholders in the current chunk.
-    const ids = past < tokens.length ? tokens.slice(past, past + 1024) : [generated.at(-1)];
+    const ids = past < tokens.length ? tokens.slice(past, past + 512) : [generated.at(-1)];
     const start = row;
     for (const id of ids) if (id === 125030) row++;
     const features = row === start ? empty : new ort.Tensor('float32',
-      image_features.data.subarray(start * 2048, row * 2048), [row - start, 2048]);
+      imageData.subarray(start * 2048, row * 2048), [row - start, 2048]);
     const total = past + ids.length;
     const outputs = await decoder.run({
       ...state,
@@ -149,20 +202,32 @@ async function answer(image, question) {
     past = total;
     const scores = past >= tokens.length ? await outputs.logits.getData() : null;
     outputs.logits.dispose();
-    if (!scores) continue;
+    if (!scores) {
+      postMessage({ status: `Processing conversation: ${past} / ${tokens.length} tokens` });
+      continue;
+    }
     const id = nextToken(scores, seen);
     if (id === 124900) break;
     generated.push(id);
     seen.add(id);
-    postMessage({ text: tokenizer.decode(generated, { skip_special_tokens: true }) });
+    const now = performance.now();
+    firstToken ??= now;
+    postMessage({
+      text: tokenizer.decode(generated, { skip_special_tokens: true }),
+      output: generated.length,
+      latency: firstToken - startTime,
+      rate: generated.length > 1 ? 1000 * (generated.length - 1) / (now - firstToken) : null,
+      // Logical tensor sizes, not driver allocations or total GPU memory.
+      stateBytes: Object.values(state).reduce((sum, tensor) => sum + tensor.size * 2, 0),
+    });
   }
   for (const tensor of Object.values(state)) tensor.dispose();
-  postMessage({ done: true, stopped, status: stopped ? 'Stopped. Model ready.' :
+  postMessage({ done: true, stopped, capped: !stopped && generated.length === 512, status: stopped ? 'Stopped. Model ready.' :
     generated.length === 512 ? 'Stopped at 512 tokens.' : 'Model ready.' });
 }
 
 // Keep the loaded sessions when stopping generation, but not during download.
-self.onmessage = async ({ data: { image, question, stop } }) => {
+self.onmessage = async ({ data: { turns, stop } }) => {
   stopped = !!stop;
   if (stopped) return;
   try {
@@ -174,12 +239,11 @@ self.onmessage = async ({ data: { image, question, stop } }) => {
           if (!request.url.startsWith(root)) await cache.delete(request);
         }
       }
-      const json = async path => (await download(path)).json();
+      const json = async path => JSON.parse(new TextDecoder().decode(await download(path)));
       tokenizer = new Tokenizer(await json('tokenizer.json'), await json('tokenizer_config.json'));
-      vision = await session('vision_encoder_q8', 196153344);
       decoder = await session('decoder_q4f16', 1314248704);
     }
-    await answer(image, question);
+    await answer(turns);
   } catch (error) {
     postMessage({ error: error.message || String(error) });
   }

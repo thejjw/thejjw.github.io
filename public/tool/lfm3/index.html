@@ -2,191 +2,78 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>LFM3 Vision | jjw.is-a.dev</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+  <title>LFM3 Vision Chat | jjw.is-a.dev</title>
   <link rel="stylesheet" href="font.css">
-  <style>
-    * { box-sizing: border-box }
-    body { margin: 0; background: #f6f8f8; color: #142f34; font: 1rem/1.5 'Instrument Sans', system-ui, sans-serif }
-    main { max-width: 69rem; margin: auto; padding: clamp(1rem, 5vw, 4rem) }
-    a { color: #14615e; text-underline-offset: .2em }
-    h1 { font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.1; letter-spacing: -.035em; margin: 2rem 0 .65rem; font-weight: 610 }
-    p { margin: 0; color: #476065 }
-    form { display: grid; grid-template-columns: minmax(0, 5fr) minmax(18rem, 4fr); gap: clamp(1.5rem, 4vw, 3rem); margin: 2rem 0; align-items: start }
-    figure { margin: 0 }
-    img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: contain; background: #e3eaeb; border-radius: .8rem }
-    figcaption, .actions, footer { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-top: 1rem }
-    figcaption { justify-content: space-between }
-    #name { overflow-wrap: anywhere; flex: 1; min-width: 6rem }
-    label, h2 { display: block; font-size: 1.25rem; font-weight: 610; margin: 0 0 .6rem }
-    button, textarea { font: inherit; color: inherit; border: 1px solid #a2b8b9; border-radius: .55rem; background: white; padding: .65rem 1rem }
-    textarea { resize: vertical; display: block; width: 100%; margin-bottom: 1rem }
-    button { cursor: pointer; font-weight: 600 }
-    button:hover:enabled { border-color: #095553; box-shadow: 0 2px 6px #0734341a }
-    button:disabled { opacity: .55; cursor: default }
-    :focus-visible { outline: 3px solid #287ac1; outline-offset: 3px }
-    .ts-button { background: #00645d; color: white; border-color: transparent; padding-inline: 1.35rem }
-    #status, footer, figcaption, .info { font-size: .94rem }
-    #status { margin: .85rem 0 1.6rem; overflow-wrap: anywhere }
-    #status.error { color: #a42819 }
-    #answer { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65 }
-    footer { justify-content: space-between; border-top: 1px solid #d0dcdd; padding-top: 1.2rem }
-    @media (max-width: 44rem) { form { grid-template-columns: 1fr } img { max-height: 36vh } h1 { margin-top: 1.2rem } }
-  </style>
+  <link rel="stylesheet" href="chat.css">
 </head>
 <body>
+  <header>
+    <h1>LFM3 Vision Chat</h1>
+    <nav aria-label="Conversation">
+      <button id="new">New chat</button>
+      <button id="import">Import</button><input hidden id="json" type="file" accept=".json,application/json">
+      <button id="export" disabled>Export</button>
+      <button id="toggle" aria-controls="stats" aria-expanded="false">Stats</button>
+    </nav>
+  </header>
   <main>
-    <a href="/">jjw.is-a.dev</a>
-    <h1>LFM3 Vision</h1>
-    <p>Ask about the sample or choose your own image. Your image and question stay in this browser.</p>
-    <form>
-      <figure>
-        <img id="preview" src="sample.svg" alt="Sample illustration of a mountain lake at sunset">
-        <figcaption>
-          <span id="name">Sample illustration</span>
-          <input hidden type="file" accept="image/png,image/jpeg,image/webp" id="file">
-          <button type="button" id="choose">Choose image</button>
-        </figcaption>
-      </figure>
-      <section>
-        <label for="question">Your question</label>
-        <textarea id="question" rows="3" required maxlength="1600" spellcheck="false">Describe this image in two sentences.</textarea>
-        <p class="info">First use downloads about 1.5 GB from <a href="https://huggingface.co/LiquidAI/LFM3-VL-2B-ONNX">Hugging Face</a>. Weights are cached when storage allows.</p>
-        <div class="actions">
-          <button class="ts-button" id="ask" disabled>Load model &amp; ask</button>
-          <button type="button" id="stop" hidden>Stop</button>
-        </div>
-        <p id="status" role="status">Checking WebGPU...</p>
-        <section id="result" hidden><h2>Answer</h2><div id="answer"></div></section>
+    <div id="scroll">
+      <section id="welcome">
+        <h2>What’s on your mind?</h2>
+        <p>Chat with Liquid AI’s LFM3-VL-2B in your browser. Write a message or attach an image.</p>
+        <button id="sample"><img src="sample.svg" alt="Mountain lake at sunset">Try the sample image</button>
       </section>
+      <div id="messages" role="log" aria-label="Conversation" aria-relevant="additions"></div>
+    </div>
+    <form>
+      <p id="notice" hidden></p>
+      <div id="composer">
+        <div id="attachment" hidden><img alt="Pending attachment"><button id="remove" type="button">Remove image</button></div>
+        <textarea id="question" rows="2" maxlength="4096" placeholder="Message LFM3…" aria-label="Message" spellcheck="false"></textarea>
+        <div class="actions">
+          <button type="button" id="choose">+ Image</button>
+          <input hidden type="file" accept="image/png,image/jpeg,image/webp" id="file">
+          <small>Shift + Enter for a new line</small>
+          <button class="ts-button" id="send" disabled>Send</button>
+          <button type="button" class="ts-button" id="stop" hidden>Stop</button>
+        </div>
+      </div>
+      <p id="status" role="status">Checking WebGPU...</p>
+      <p id="requirements">First send loads 1.33 GB from Hugging Face. Images add 196 MB. Export to keep this chat.</p>
     </form>
-    <footer>
-      <p>Liquid AI LFM3-VL-2B · ONNX Runtime WebGPU</p>
-      <button type="button" id="clear">Delete cached model</button>
-      <details>
-        <summary>Requirements, privacy and license</summary>
-        <p>Use a desktop GPU with several GB of free memory. Large images are resized for inference. Hugging Face serves the model and jsDelivr serves the runtime. Both see your IP address.</p>
-        <p>The <a href="https://huggingface.co/LiquidAI/LFM3-VL-2B-ONNX/blob/0c5aadd2510ffacb6ad7f6f5a3606ba658ac1e88/LICENSE">LFM Open License</a> restricts commercial use at $10 million or more in annual revenue.</p>
-      </details>
-    </footer>
   </main>
-  <script type="module">
-    const byId = id => document.getElementById(id);
-    const preview = byId('preview'), file = byId('file'), question = byId('question');
-    const ask = byId('ask'), stop = byId('stop'), choose = byId('choose');
-    const status = byId('status'), result = byId('result'), answer = byId('answer');
-    const clear = byId('clear');
-    let worker, supported = false, ready = false;
-
-    function report(message, error = false) {
-      status.textContent = message;
-      status.classList.toggle('error', error);
-    }
-
-    function busy(active) {
-      ask.disabled = active || !supported;
-      clear.disabled = choose.disabled = question.disabled = active;
-      stop.hidden = !active;
-      ask.textContent = active ? 'Working...' : worker ? 'Ask again' : 'Load model & ask';
-      if (active) stop.focus();
-      else ask.focus();
-    }
-
-    function reset(message, error = false) {
-      worker?.terminate();
-      worker = undefined;
-      ready = false;
-      busy(false);
-      report(message, error);
-    }
-
-    stop.onclick = () => {
-      if (!ready) return reset('Stopped. The model was unloaded.');
-      worker.postMessage({ stop: true });
-      report('Stopping...');
-    };
-    clear.onclick = async () => {
-      try {
-        await caches.delete('lfm3-weights');
-        reset('Model unloaded and cache cleared.');
-      } catch {
-        report('Unable to clear the cache. Check browser storage permissions.', true);
-      }
-    };
-    choose.onclick = () => file.click();
-    file.onchange = async () => {
-      const image = file.files[0];
-      if (!image) return;
-      file.value = '';
-      const url = URL.createObjectURL(image);
-      const probe = new Image();
-      probe.src = url;
-      choose.disabled = ask.disabled = true;
-      try {
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(image.type)) throw new Error();
-        await probe.decode();
-        URL.revokeObjectURL(preview.src);
-        preview.src = url;
-        preview.alt = 'Selected image';
-        byId('name').textContent = image.name;
-        result.hidden = true;
-        if (supported) report(worker ? 'Model ready.' : 'WebGPU available.');
-      } catch {
-        URL.revokeObjectURL(url);
-        report('Choose a valid PNG, JPEG or WebP image.', true);
-      } finally {
-        choose.disabled = false;
-        ask.disabled = !supported;
-      }
-    };
-
-    document.querySelector('form').onsubmit = async event => {
-      event.preventDefault();
-      if (ask.disabled) return;
-      const text = question.value.trim();
-      if (!text || text.includes('<|')) {
-        report('Enter a question without special token markers (<|).', true);
-        question.focus();
-        return;
-      }
-      busy(true);
-      answer.textContent = '';
-      result.hidden = true;
-      report('Preparing image...');
-      try {
-        await preview.decode();
-        if (stop.hidden) return;
-        worker ??= new Worker('./inference.js', { type: 'module' });
-        worker.onerror = event => reset(event.message || 'Unable to load ONNX Runtime. Check your connection and retry.', true);
-        worker.onmessage = ({ data }) => {
-          if (data.error) return reset(`Could not run the model: ${data.error}`, true);
-          if (data.ready) ready = true;
-          if (data.status) report(data.status);
-          if (data.text) {
-            result.hidden = false;
-            answer.textContent = data.text;
-          }
-          if (data.done) {
-            busy(false);
-            if (result.hidden && !data.stopped) report('No answer returned. Try another question.', true);
-          }
-        };
-        const image = await createImageBitmap(preview);
-        if (stop.hidden) return image.close();
-        worker.postMessage({ image, question: text }, [image]);
-      } catch (error) {
-        reset(error.message, true);
-      }
-    };
-
-    try {
-      const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
-      supported = adapter?.features.has('shader-f16') &&
-        adapter.limits.maxStorageBufferBindingSize >= 262144000 &&
-        adapter.limits.maxBufferSize >= 262144000;
-    } catch { /* The browser can deny GPU access. */ }
-    ask.disabled = !supported;
-    report(supported ? 'WebGPU available.' : 'Requires WebGPU with shader-f16 and 250 MiB buffers. Try current Chrome or Edge with hardware acceleration enabled.', !supported);
-  </script>
+  <aside id="stats" aria-label="Session statistics">
+    <h2>Session stats</h2>
+    <dl>
+      <dt>Chat turns</dt><dd id="count">0</dd>
+      <dt>Input tokens</dt><dd id="input">—</dd>
+      <dt>Of which image tokens</dt><dd id="visual">—</dd>
+      <dt>Output tokens</dt><dd id="output">—</dd>
+      <dt>First token</dt><dd id="latency">—</dd>
+      <dt>Decode speed</dt><dd id="rate">—</dd>
+    </dl>
+    <p>Latest reply. Timing excludes model loading. Up to 8,192 input tokens and 512 output tokens per reply.</p>
+    <h3>Model files</h3>
+    <p id="total">None loaded</p><ul id="files"></ul>
+    <h3>Memory</h3>
+    <dl>
+      <dt>JS heap used</dt><dd id="heap">—</dd>
+      <dt>JS heap limit</dt><dd id="limit">—</dd>
+      <dt>Last decoder state</dt><dd id="state">—</dd>
+      <dt>Chat images</dt><dd id="images">0 B</dd>
+      <dt>Page estimate</dt><dd id="page">Unavailable</dd>
+    </dl>
+    <p>Heap estimates may include other tabs or miss workers. Decoder state is the last token’s tensor size, released after each reply. Images are PNG bytes. Total GPU usage isn’t exposed.</p>
+    <button id="measure" hidden>Measure page memory</button>
+    <div class="actions"><button id="unload" disabled>Unload model</button><button id="clear">Delete cache</button></div>
+    <details><summary>Privacy and requirements</summary>
+      <p>Use a WebGPU desktop with several GB of free memory. First send loads about 1.33 GB, plus 196 MB for images. Model files from <a href="https://huggingface.co/LiquidAI/LFM3-VL-2B-ONNX">Hugging Face</a> are cached when possible. jsDelivr serves ONNX Runtime and the tokenizer. Both providers see your IP address.</p>
+      <p>Messages and images stay local. Chats are not saved on reload. Exports are unencrypted JSON with resized images. Only import files you trust.</p>
+      <p>The <a href="https://huggingface.co/LiquidAI/LFM3-VL-2B-ONNX/blob/0c5aadd2510ffacb6ad7f6f5a3606ba658ac1e88/LICENSE">LFM Open License</a> restricts commercial use at $10 million or more in annual revenue.</p>
+    </details>
+    <a href="/">jjw.is-a.dev</a>
+  </aside>
+  <script type="module" src="chat.js"></script>
 </body>
 </html>
