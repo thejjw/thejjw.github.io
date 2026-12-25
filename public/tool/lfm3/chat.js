@@ -15,6 +15,22 @@ const markdown = window.markdownit?.({
 }).disable('image');
 if (markdown) markdown.validateLink = url => /^https?:\/\//i.test(url);
 
+function copyButton(label, getText) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.onclick = async () => {
+    const text = getText();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = 'Copied';
+      setTimeout(() => { button.textContent = label; }, 1500);
+    } catch { report('Clipboard unavailable. Select the text to copy it.', true); }
+  };
+  return button;
+}
+
 function showAnswer(element, text) {
   if (!markdown) {
     element.className = 'plain';
@@ -23,6 +39,12 @@ function showAnswer(element, text) {
   }
   element.className = 'markdown';
   element.innerHTML = markdown.render(text);
+  for (const block of element.querySelectorAll('pre')) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'code-block';
+    block.replaceWith(wrapper);
+    wrapper.append(copyButton('Copy code', () => block.textContent), block);
+  }
   for (const link of element.querySelectorAll('a')) {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
@@ -32,6 +54,13 @@ function showAnswer(element, text) {
 const $ = id => document.getElementById(id);
 const question = $('question'), thread = $('messages'), scroll = $('scroll');
 const files = new Map();
+const theme = $('theme');
+theme.value = document.documentElement.style.colorScheme || 'system';
+theme.onchange = () => {
+  document.documentElement.style.colorScheme = theme.value === 'system' ? '' : theme.value;
+  try { localStorage.setItem('lfm3.theme', theme.value); }
+  catch { report('Theme applied for this tab only.'); }
+};
 let current, turns = [], attachment, worker, pending, reply, lastPaint = 0;
 let supported = false, busy = false, generating = false;
 const bytes = n => n >= 1e6 ? `${(n / 1e6).toFixed(2)} MB` : `${n.toLocaleString()} B`;
@@ -133,19 +162,7 @@ function message(user, turn) {
     showImage(img, turn.image);
     article.append(img);
   }
-  if (!user) {
-    const copy = document.createElement('button');
-    copy.textContent = 'Copy';
-    copy.onclick = async () => {
-      try {
-        if (!turn.answer) return;
-        await navigator.clipboard.writeText(turn.answer);
-        copy.textContent = 'Copied';
-        setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
-      } catch { report('Clipboard unavailable. Select the reply to copy it.', true); }
-    };
-    article.append(copy);
-  }
+  if (!user) article.append(copyButton('Copy', () => turn.answer));
   article.append(content);
   thread.append(article);
   return content;

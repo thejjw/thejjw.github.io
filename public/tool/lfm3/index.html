@@ -4,6 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
   <title>LFM3 Vision Chat | jjw.is-a.dev</title>
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // Apply the saved preference before the first paint.
+    try {
+      const theme = localStorage.getItem('lfm3.theme');
+      if (theme === 'dark' || theme === 'light') document.documentElement.style.colorScheme = theme;
+    } catch { /* Follow the system when storage is blocked. */ }
+  </script>
   <link rel="stylesheet" href="font.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.13.0/styles/github-dark.min.css" integrity="sha384-wH75j6z1lH97ZOpMOInqhgKzFkAInZPPSPlZpYKYTOqsaizPvhQZmAtLcPKXpLyH" crossorigin="anonymous">
   <script defer src="https://cdn.jsdelivr.net/npm/markdown-it@15.2.1/dist/browser/markdown-it.umd.min.js" integrity="sha384-Hlgz7R2Lk01L9TD3h52pc/FbF9dJ6vsMPQS5LX0wQVbWFrlwL/rgbylThVQ7lKO1" crossorigin="anonymous"></script>
@@ -13,6 +21,11 @@
 <body>
   <header>
     <h1>LFM3 Vision Chat</h1>
+    <select id="theme" aria-label="Color theme">
+      <option value="system">System theme</option>
+      <option value="light">Light mode</option>
+      <option value="dark">Dark mode</option>
+    </select>
     <nav aria-label="Conversation">
       <button id="threads" aria-controls="history" aria-expanded="false">Chats</button>
       <button id="new">New chat</button>
@@ -63,7 +76,7 @@
       <dt>First token</dt><dd id="latency">—</dd>
       <dt>Decode speed</dt><dd id="rate">—</dd>
     </dl>
-    <p>Latest reply. Timing excludes model loading. Up to 8,192 input tokens and 512 output tokens per reply.</p>
+    <p>Latest reply. Timing excludes model loading. This browser uses up to 8,192 input tokens (including history and images) and 512 output tokens per reply. Older turns stay saved outside this window.</p>
     <h3>Model files</h3>
     <p id="total">None loaded</p><ul id="files"></ul>
     <h3>Memory</h3>
