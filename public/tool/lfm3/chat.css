@@ -18,14 +18,25 @@ button:hover:enabled { border-color: #095553; box-shadow: 0 2px 6px #0734341a }
 :focus-visible { outline: 3px solid #287ac1; outline-offset: 2px }
 header, nav, .actions, #attachment, #sample { display: flex; gap: .6rem; align-items: center }
 header { grid-area: header; padding: 1rem 1.5rem; border-bottom: 1px solid #d6e2e1; justify-content: space-between; flex-wrap: wrap }
-#toggle { display: none }
-aside { grid-area: stats; overflow: auto; background: #eef5f4; padding: 1.5rem; border-right: 1px solid #d6e2e1; font-size: .94rem }
+#threads { display: none }
+aside { grid-area: stats; overflow: auto; background: #eef5f4; padding: 1.25rem; border-right: 1px solid #d6e2e1; font-size: .94rem }
+#sessions { margin: 1rem 0 }
+.session { display: flex; flex-wrap: wrap; border-radius: .65rem; margin: .25rem 0 }
+.session:has([aria-current]) { background: #d5eae5 }
+.session button { border-color: transparent; text-align: left; padding: .45rem .65rem }
+.session button:first-child { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.session button:not(:first-child) { font-size: .84rem; color: #275f5d }
+#storage { font-size: .88rem; color: #476065; margin-bottom: 1rem }
+#storage.error { color: #973b14 }
+dialog { background: #fcfdfd; color: inherit; font-size: .94rem; width: min(28rem, 94vw); max-height: 85dvh; border: none; border-radius: 1rem; padding: 1.35rem }
+dialog::backdrop { background: #132f3455 }
+#close { margin-left: auto }
 dl { display: grid; grid-template-columns: 1fr auto; gap: .45rem; margin: .75rem 0 }
 dd { text-align: right; font-variant-numeric: tabular-nums }
-aside p, small, #status, #notice, #files { color: #476065; font-size: .875rem }
-aside p { margin: .4rem 0 .8rem }
-aside .actions { flex-wrap: wrap; margin: 1rem 0 }
-aside button { font-size: .875rem; padding: .5rem .7rem }
+dialog p, small, #status, #notice, #files { color: #476065; font-size: .875rem }
+dialog p { margin: .4rem 0 .8rem }
+dialog .actions { flex-wrap: wrap; margin: 1rem 0 }
+dialog button { font-size: .875rem; padding: .5rem .7rem }
 details { margin: 1rem 0 }
 ul { list-style: none; padding: 0; overflow-wrap: anywhere }
 li { margin-bottom: .55rem }
@@ -38,7 +49,18 @@ main { grid-area: chat; display: grid; grid-template-rows: minmax(0, 1fr) auto; 
 #sample { margin: 1.5rem auto; padding: .45rem 1rem .45rem .45rem }
 #sample img { width: 4rem; border-radius: .35rem }
 article { width: fit-content; max-width: 100%; margin-bottom: 1.5rem; overflow-wrap: anywhere }
-article p { white-space: pre-wrap; line-height: 1.65 }
+.user p, .plain { white-space: pre-wrap }
+.assistant { width: 100%; line-height: 1.65 }
+.markdown > * { margin: .7rem 0 }
+.markdown :is(h1,h2,h3,h4) { margin: 1rem 0 .35rem; font-weight: 650 }
+.markdown ul { list-style: disc; padding-left: 1.5rem }
+.markdown li { margin: .2rem 0 }
+.markdown blockquote { margin-left: 0; padding-left: 1rem; border-left: 3px solid #84b3ad; color: #476065 }
+.markdown :not(pre) > code { background: #e4efee; border-radius: .3rem; padding: .12em .3em }
+.markdown pre { overflow-x: auto; border-radius: .6rem; background: #0d1117; color: #e6edf3; padding: 1rem; line-height: 1.5 }
+.markdown pre code.hljs { padding: 0; overflow: visible }
+.markdown table { display: block; overflow-x: auto; border-collapse: collapse }
+.markdown :is(td,th) { border: 1px solid #b6cbcc; padding: .35rem .65rem }
 article img { display: block; max-height: 15rem; max-width: 100%; border-radius: .5rem; margin: .5rem 0 }
 .user { margin-left: auto; background: #e1f1ed; border-radius: 1.1rem 1.1rem .25rem 1.1rem; padding: .8rem 1.15rem; max-width: 88% }
 article button { border: none; margin-left: .5rem; padding: .2rem .5rem; color: #14615e; font-size: .84rem }
@@ -55,11 +77,12 @@ textarea { display: block; width: 100%; resize: vertical; max-height: 24vh; bord
 @media (max-width: 50rem) {
   body { grid-template: 'header' auto 'chat' minmax(0, 1fr) / 100% }
   header { padding: .7rem 4% }
-  #toggle { display: block }
+  #threads { display: block }
   aside { display: none; grid-area: chat; border: none }
-  body.inspect aside { display: block }
-  body.inspect main, .actions small { display: none }
-  nav { gap: .35rem; flex-wrap: wrap }
+  body.browsing aside { display: block }
+  body.browsing main, .actions small { display: none }
+  nav { gap: .25rem; flex-wrap: wrap }
+  nav button { padding: .45rem .48rem; font-size: .875rem }
   button { padding: .5rem .65rem }
   form { padding-bottom: env(safe-area-inset-bottom, 0) }
   #welcome { margin-top: 5vh }

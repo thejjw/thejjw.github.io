@@ -5,18 +5,28 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
   <title>LFM3 Vision Chat | jjw.is-a.dev</title>
   <link rel="stylesheet" href="font.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.13.0/styles/github-dark.min.css" integrity="sha384-wH75j6z1lH97ZOpMOInqhgKzFkAInZPPSPlZpYKYTOqsaizPvhQZmAtLcPKXpLyH" crossorigin="anonymous">
+  <script defer src="https://cdn.jsdelivr.net/npm/markdown-it@15.2.1/dist/browser/markdown-it.umd.min.js" integrity="sha384-Hlgz7R2Lk01L9TD3h52pc/FbF9dJ6vsMPQS5LX0wQVbWFrlwL/rgbylThVQ7lKO1" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11.13.0/highlight.min.js" integrity="sha384-UMsiOjbmGv1ol2vjUtOTDPN71jmOgxg9XMx1COgalJlvYvOoWBCdSHphcif+1FuY" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="chat.css">
 </head>
 <body>
   <header>
     <h1>LFM3 Vision Chat</h1>
     <nav aria-label="Conversation">
+      <button id="threads" aria-controls="history" aria-expanded="false">Chats</button>
       <button id="new">New chat</button>
       <button id="import">Import</button><input hidden id="json" type="file" accept=".json,application/json">
       <button id="export" disabled>Export</button>
-      <button id="toggle" aria-controls="stats" aria-expanded="false">Stats</button>
+      <button id="toggle" aria-haspopup="dialog">Stats</button>
     </nav>
   </header>
+  <aside id="history" aria-label="Local chats">
+    <h2>Chats</h2>
+    <div id="sessions"></div>
+    <p id="storage">Saved in this browser, including images. Export a chat to move it elsewhere.</p>
+    <a href="/">jjw.is-a.dev</a>
+  </aside>
   <main>
     <div id="scroll">
       <section id="welcome">
@@ -40,11 +50,11 @@
         </div>
       </div>
       <p id="status" role="status">Checking WebGPU...</p>
-      <p id="requirements">First send loads 1.33 GB from Hugging Face. Images add 196 MB. Export to keep this chat.</p>
+      <p id="requirements">First send loads 1.33 GB from Hugging Face. Images add 196 MB. Chats are stored locally.</p>
     </form>
   </main>
-  <aside id="stats" aria-label="Session statistics">
-    <h2>Session stats</h2>
+  <dialog id="stats" aria-labelledby="stats-title">
+    <div class="actions"><h2 id="stats-title">Session stats</h2><button id="close">Close</button></div>
     <dl>
       <dt>Chat turns</dt><dd id="count">0</dd>
       <dt>Input tokens</dt><dd id="input">—</dd>
@@ -69,11 +79,10 @@
     <div class="actions"><button id="unload" disabled>Unload model</button><button id="clear">Delete cache</button></div>
     <details><summary>Privacy and requirements</summary>
       <p>Use a WebGPU desktop with several GB of free memory. First send loads about 1.33 GB, plus 196 MB for images. Model files from <a href="https://huggingface.co/LiquidAI/LFM3-VL-2B-ONNX">Hugging Face</a> are cached when possible. jsDelivr serves ONNX Runtime and the tokenizer. Both providers see your IP address.</p>
-      <p>Messages and images stay local. Chats are not saved on reload. Exports are unencrypted JSON with resized images. Only import files you trust.</p>
+      <p>Completed turns and resized images are saved in this browser. Delete a thread from Chats to remove it. Exports are unencrypted JSON. Only import files you trust.</p>
       <p>The <a href="https://huggingface.co/LiquidAI/LFM3-VL-2B-ONNX/blob/0c5aadd2510ffacb6ad7f6f5a3606ba658ac1e88/LICENSE">LFM Open License</a> restricts commercial use at $10 million or more in annual revenue.</p>
     </details>
-    <a href="/">jjw.is-a.dev</a>
-  </aside>
+  </dialog>
   <script type="module" src="chat.js"></script>
 </body>
 </html>

@@ -1,9 +1,38 @@
 import { maxImages, maxTurns, prepareImage, readChat, saveChat } from './transcript.js';
+import { chats, createChat, remove, restore, save, select } from './sessions.js';
+
+// Imported answers and model output are untrusted. Never enable raw HTML or
+// remote Markdown images, which could send conversation data off the page.
+const markdown = window.markdownit?.({
+  html: false,
+  highlight(code, language) {
+    if (!window.hljs || code.length > 16384) return '';
+    const result = hljs.getLanguage(language)
+      ? hljs.highlight(code, { language, ignoreIllegals: true })
+      : hljs.highlightAuto(code, ['javascript', 'python', 'bash', 'json', 'sql', 'css', 'xml']);
+    return `<pre><code class="hljs">${result.value}</code></pre>`;
+  },
+}).disable('image');
+if (markdown) markdown.validateLink = url => /^https?:\/\//i.test(url);
+
+function showAnswer(element, text) {
+  if (!markdown) {
+    element.className = 'plain';
+    element.textContent = text;
+    return;
+  }
+  element.className = 'markdown';
+  element.innerHTML = markdown.render(text);
+  for (const link of element.querySelectorAll('a')) {
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+  }
+}
 
 const $ = id => document.getElementById(id);
 const question = $('question'), thread = $('messages'), scroll = $('scroll');
 const files = new Map();
-let turns = [], attachment, worker, pending, reply;
+let current, turns = [], attachment, worker, pending, reply, lastPaint = 0;
 let supported = false, busy = false, generating = false;
 const bytes = n => n >= 1e6 ? `${(n / 1e6).toFixed(2)} MB` : `${n.toLocaleString()} B`;
 
@@ -14,7 +43,8 @@ function report(text, error = false) {
 
 function controls(active = false) {
   busy = active;
-  for (const id of ['new', 'import', 'choose', 'sample', 'clear', 'remove', 'question']) $(id).disabled = active;
+  for (const id of ['new', 'import', 'choose', 'sample', 'clear', 'remove', 'question', 'threads']) $(id).disabled = active;
+  $('sessions').inert = active;
   $('send').disabled = active || !supported;
   $('send').hidden = !!pending;
   $('stop').hidden = !pending;
@@ -25,20 +55,24 @@ function controls(active = false) {
   $('images').textContent = bytes(turns.reduce((n, turn) => n + (turn.image?.blob.size || 0), 0));
 }
 
-function inspect(show) {
-  document.body.classList.toggle('inspect', show);
-  $('toggle').setAttribute('aria-expanded', String(show));
-  $('toggle').textContent = show ? 'Chat' : 'Stats';
+function browse(show) {
+  document.body.classList.toggle('browsing', show);
+  $('threads').setAttribute('aria-expanded', String(show));
+  $('threads').textContent = show ? 'Back' : 'Chats';
 }
-$('toggle').onclick = () => inspect(!document.body.classList.contains('inspect'));
+$('threads').onclick = () => browse(!document.body.classList.contains('browsing'));
+$('toggle').onclick = () => {
+  memory();
+  $('stats').showModal();
+};
+$('close').onclick = () => $('stats').close();
 
 function memory() {
   const heap = performance.memory;
   $('heap').textContent = heap ? bytes(heap.usedJSHeapSize) : 'Unavailable';
   $('limit').textContent = heap ? bytes(heap.jsHeapSizeLimit) : 'Unavailable';
 }
-memory();
-setInterval(() => { if (!document.hidden && $('stats').offsetWidth) memory(); }, 2500);
+setInterval(() => { if (!document.hidden && $('stats').open) memory(); }, 2500);
 $('measure').hidden = !(crossOriginIsolated && performance.measureUserAgentSpecificMemory);
 $('measure').onclick = async () => {
   $('measure').disabled = true;
@@ -83,18 +117,20 @@ function attach(image) {
   showImage($('attachment').querySelector('img'), image);
 }
 
-function message(user, text, image) {
+function message(user, turn) {
+  const text = user ? turn.question : turn.answer || '';
   const article = document.createElement('article');
   article.className = user ? 'user' : 'assistant';
   const author = document.createElement('strong');
   author.textContent = user ? 'You' : 'LFM3';
-  const content = document.createElement('p');
-  content.textContent = text;
+  const content = document.createElement(user ? 'p' : 'div');
+  if (user) content.textContent = text;
+  else showAnswer(content, text);
   article.append(author);
-  if (image) {
+  if (user && turn.image) {
     const img = new Image();
     img.alt = 'Attached image';
-    showImage(img, image);
+    showImage(img, turn.image);
     article.append(img);
   }
   if (!user) {
@@ -102,7 +138,8 @@ function message(user, text, image) {
     copy.textContent = 'Copy';
     copy.onclick = async () => {
       try {
-        await navigator.clipboard.writeText(content.textContent);
+        if (!turn.answer) return;
+        await navigator.clipboard.writeText(turn.answer);
         copy.textContent = 'Copied';
         setTimeout(() => { copy.textContent = 'Copy'; }, 1500);
       } catch { report('Clipboard unavailable. Select the reply to copy it.', true); }
@@ -118,26 +155,78 @@ function render() {
   for (const img of thread.querySelectorAll('img')) URL.revokeObjectURL(img.src);
   thread.replaceChildren();
   for (const turn of turns) {
-    message(true, turn.question, turn.image);
-    message(false, turn.answer);
+    message(true, turn);
+    message(false, turn);
     if (turn.partial) thread.lastChild.querySelector('strong').textContent = 'LFM3 · partial';
   }
   scroll.scrollTop = scroll.scrollHeight;
 }
 
-function replaceChat(next) {
-  if ((turns.length || attachment || question.value) && !confirm('Replace this chat and draft? Export first to keep a copy.')) return;
-  turns = next;
-  attach(null);
-  question.value = '';
-  clearStats();
-  inspect(false);
-  controls();
-  render();
-  report(next.length ? 'Chat imported. Send a message to continue.' : 'New chat.');
-  question.focus();
+function listChats() {
+  const list = $('sessions');
+  list.replaceChildren();
+  const ordered = chats();
+  if (!ordered.includes(current)) ordered.unshift(current);
+  for (const chat of ordered) {
+    const row = document.createElement('div');
+    row.className = 'session';
+    const title = chat.title || chat.turns[0]?.question || chat.draft || 'New chat';
+    const button = document.createElement('button');
+    button.textContent = title;
+    button.title = title;
+    button.onclick = () => action(() => switchTo(chat));
+    row.append(button);
+    if (chat === current) {
+      button.setAttribute('aria-current', 'true');
+      const rename = document.createElement('button');
+      rename.textContent = 'Rename';
+      rename.onclick = () => action(async () => {
+        const name = prompt('Chat name', title)?.trim();
+        if (!name) return;
+        chat.title = name.slice(0, 100);
+        await persist();
+      });
+      const del = document.createElement('button');
+      del.textContent = 'Delete';
+      del.onclick = () => action(async () => {
+        if (!confirm('Delete this chat and its images from this browser?')) return;
+        const next = await remove(chat);
+        openChat(next);
+      });
+      row.append(rename, del);
+    }
+    list.append(row);
+  }
 }
-$('new').onclick = () => replaceChat([]);
+
+async function persist() {
+  current.draft = question.value;
+  current.attachment = attachment;
+  await save(current);
+  select(current);
+  listChats();
+}
+
+function openChat(chat) {
+  current = chat;
+  turns = chat.turns;
+  attach(chat.attachment);
+  question.value = chat.draft;
+  clearStats();
+  browse(false);
+  select(chat);
+  listChats();
+  $('welcome').hidden = !!turns.length;
+  render();
+  report('');
+}
+
+async function switchTo(chat) {
+  if (current.draft !== question.value || current.attachment !== attachment) await persist();
+  if (chat !== current) openChat(chat);
+  else browse(false);
+}
+$('new').onclick = () => action(() => switchTo(createChat()));
 
 // Serialize local file operations as well as generation; failed imports keep the draft.
 async function action(task) {
@@ -151,7 +240,12 @@ $('import').onclick = () => $('json').click();
 $('json').onchange = event => {
   const file = event.target.files[0];
   event.target.value = '';
-  if (file) action(async () => replaceChat(await readChat(file)));
+  if (file) action(async () => {
+    const imported = createChat(await readChat(file));
+    await switchTo(imported);
+    await persist();
+    report('Chat imported as a separate thread.');
+  });
 };
 $('export').onclick = () => action(async () => {
   await saveChat(turns);
@@ -197,10 +291,15 @@ $('clear').onclick = () => action(async () => {
 });
 
 // Only commit a pair when it has an answer. Otherwise restore the unsent draft.
-function finish(status, error = false, partial = false) {
+async function finish(status, error = false, partial = false) {
+  $('stop').hidden = true;
   if (!error && pending.answer?.trim()) {
+    const follow = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
+    showAnswer(reply, pending.answer);
+    if (follow) scroll.scrollTop = scroll.scrollHeight;
     pending.partial = partial;
     turns.push(pending);
+    await persist();
     if (partial) reply.parentElement.querySelector('strong').textContent = 'LFM3 · partial';
   } else {
     question.value = pending.question;
@@ -251,7 +350,12 @@ function receive({ data }) {
   if (data.output) {
     if (!pending.answer) report('Writing reply...');
     const follow = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
-    pending.answer = reply.textContent = data.text;
+    pending.answer = data.text;
+    const now = performance.now();
+    if (data.output === 1 || now - lastPaint >= 100) {
+      showAnswer(reply, data.text);
+      lastPaint = now;
+    }
     $('output').textContent = data.output;
     $('latency').textContent = `${(data.latency / 1000).toFixed(2)} s`;
     $('rate').textContent = data.rate ? `${data.rate.toFixed(1)} tok/s` : '—';
@@ -277,8 +381,8 @@ question.form.onsubmit = event => {
   attach(null);
   clearStats();
   controls(true);
-  message(true, text, pending.image);
-  reply = message(false, '');
+  message(true, pending);
+  reply = message(false, pending);
   scroll.scrollTop = scroll.scrollHeight;
   $('stop').focus();
   report('Preparing conversation...');
@@ -291,6 +395,7 @@ question.form.onsubmit = event => {
 };
 
 controls(true);
+openChat(await restore());
 try {
   const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
   supported = adapter?.features.has('shader-f16') && adapter.limits.maxStorageBufferBindingSize >= 262144000 && adapter.limits.maxBufferSize >= 262144000;
