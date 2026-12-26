@@ -15,7 +15,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "postbuild": "node scripts/verify-analytics.mjs",
+    "postbuild": "node scripts/verify-analytics.mjs && node scripts/share-cyberchef-ocr.mjs",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --fix --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "artcraft:fetch": "node scripts/artcraft/fetch.mjs",
