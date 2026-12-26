@@ -13,7 +13,7 @@ Pages.
 | PhotoCraft  | 0.24.6 | 33.4 MiB | 33.2 MiB, gzipped and split into parts | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | PdfCraft    | 0.23.2 | 47.2 MiB | 111.2 MiB, plus 3.2 MiB OCR worker and 2.4 and 9.3 MiB models | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | SoundCraft  | 0.21.0 | 11.4 MiB | 29.9 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2, WebAudio for playback | deployed, verified |
-| WordCraft   | 0.21.0 | 42.0 MiB | 121.2 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
+| WordCraft   | 0.22.0 | 43.8 MiB | 127.1 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 
 The [sixteen additional projects](README.md) link to GitHub and have no
 local build to test.
@@ -31,7 +31,7 @@ opens document links with `noopener`.
 | No custom response headers | The applications do not need any. Upstream's `.htaccess` and `_headers` files are omitted from the build.                                |
 | WebAssembly content type   | GitHub Pages serves `.wasm` as `application/wasm`, which the streaming compiler needs. Verified on the live site.                                                          |
 | Unknown paths must be 404  | GitHub Pages answers unknown paths with 404, which is what upstream asks for, so a missing file is visible instead of hidden behind the portfolio page.                    |
-| Largest file               | WordCraft ships a 121.2 MiB WebAssembly module in the Pages artifact.                                                                                                 |
+| Largest file               | WordCraft ships a 127.1 MiB WebAssembly module in the Pages artifact. |
 | Site size limit            | `npm run artcraft:validate` checks the assembled site against a 950 MB budget. |
 | Caching                    | GitHub Pages caches files with a stable name for a few minutes. A hard reload bypasses the cached copy.                                                                     |
 | Subdirectory deployment    | All applications load their assets through relative URLs, so they work under `/photocraft/` and the other paths.                                                           |
