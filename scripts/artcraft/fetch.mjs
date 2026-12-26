@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import {
+  cp,
   mkdir,
   mkdtemp,
   readdir,
@@ -195,6 +196,12 @@ async function fetchApp(app, options) {
     await mkdir(path.dirname(target), { recursive: true });
     await rename(wrapper, target);
     await pruneAppFiles(target);
+    // Both the boot loader and editor import ./snippets (storytold/photocraft#10017).
+    if (app.id === 'photocraft' && !existsSync(path.join(target, 'app', 'snippets'))) {
+      await cp(path.join(target, 'snippets'), path.join(target, 'app', 'snippets'), {
+        recursive: true,
+      });
+    }
     console.log(`    staged: ${path.relative(repoRoot, target)}`);
     return { ...app, staged: target };
   } finally {

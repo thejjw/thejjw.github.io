@@ -10,7 +10,7 @@ Pages.
 
 | Application | Version | Release archive | WebAssembly                            | Isolation headers | Subdirectory             | Runtime                                | Status             |
 | ----------- | ------- | --------------- | -------------------------------------- | ----------------- | ------------------------ | -------------------------------------- | ------------------ |
-| PhotoCraft  | 0.16.0  | 11.6 MiB        | 11.5 MiB, gzipped and split into parts | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
+| PhotoCraft  | 0.24.6 | 33.4 MiB | 33.2 MiB, gzipped and split into parts | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | PdfCraft    | 0.23.2 | 47.2 MiB | 111.2 MiB, plus 3.2 MiB OCR worker and 2.4 and 9.3 MiB models | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | SoundCraft  | 0.21.0 | 11.4 MiB | 29.9 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2, WebAudio for playback | deployed, verified |
 | WordCraft   | 0.21.0 | 42.0 MiB | 121.2 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
@@ -52,7 +52,7 @@ the measured area does not change:
 
 | Application | Operation                                                       | Measured change          |
 | ----------- | --------------------------------------------------------------- | ------------------------ |
-| PhotoCraft  | drop a PNG on the canvas, the image opens                       | 96 % of the screen       |
+| PhotoCraft  | drop a PNG on the canvas, the image opens                       | 42 % of the screen       |
 | PdfCraft    | drop a PDF on the canvas, the document opens                    | 31 % of the screen       |
 | SoundCraft  | press Space, the transport starts                               | 0.46 % of the screen     |
 | WordCraft   | click the "Blank document" tile, the document opens             | 83 % of the screen       |
@@ -87,9 +87,9 @@ screen respectively, rather than by opening a document.
 
 ## Known limitations of this deployment
 
-- VectorCraft links to GitHub to leave room for the latest PdfCraft and
-  WordCraft releases. PhotoCraft remains at 0.16.0 due to
-  [the upstream packaging issue](https://github.com/storytold/photocraft/issues/10017).
+- PhotoCraft 0.24.6 needs its bundled `snippets/` directory beside both the
+  boot loader and the editor. Staging supplies the missing `app/snippets/`
+  copy without modifying upstream code ([packaging issue](https://github.com/storytold/photocraft/issues/10017)).
 - The applications are community deployments of upstream projects. Upstream
   publishes the official binaries; this site only republishes the release
   builds of the tagged versions.

@@ -139,12 +139,7 @@ single application can be rolled back with `git revert`.
 ### When a release is broken
 
 If an upstream release cannot run here, stay on the newest release that does
-and add a `hold` to its manifest entry, naming the upstream issue:
-
-```json
-"hold": "storytold/photocraft#10017: the web builds of 0.17.0 and later cannot start"
-```
-
+and add a `hold` string to its manifest entry naming the upstream issue.
 The update check then reports the newer release as held: it does not count
 as an update and `--apply` does not touch the entry. Remove the `hold` when
 upstream ships a fixed release.

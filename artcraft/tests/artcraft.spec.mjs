@@ -10,7 +10,14 @@ const manifest = JSON.parse(
 );
 const siteBase = manifest.siteBase ?? '/';
 
-const READY = 'window.wasmBindings !== undefined';
+/** PhotoCraft exposes boot bindings before its editor can accept files. */
+async function waitForEditor(page, app) {
+  const timeout = 180000;
+  await page.waitForFunction('window.wasmBindings !== undefined', undefined, { timeout });
+  if (app.id === 'photocraft') {
+    await page.locator('#photocraft_loading').waitFor({ state: 'detached', timeout });
+  }
+}
 
 /**
  * The operation every application can perform in a test.
@@ -250,7 +257,7 @@ for (const app of manifest.apps) {
       const response = await page.goto(`${siteBase}${app.id}/`);
       expect(response?.status()).toBe(200);
 
-      await page.waitForFunction(READY, undefined, { timeout: 180000 });
+      await waitForEditor(page, app);
 
       const canvas = page.locator('canvas').first();
       await expect(canvas).toBeVisible();
@@ -269,7 +276,7 @@ for (const app of manifest.apps) {
       const operation = OPERATIONS[app.id];
       const { errors } = watch(page, app);
       await page.goto(`${siteBase}${app.id}/`);
-      await page.waitForFunction(READY, undefined, { timeout: 180000 });
+      await waitForEditor(page, app);
 
       const helper = await page.context().newPage();
       const before = await page.screenshot();
