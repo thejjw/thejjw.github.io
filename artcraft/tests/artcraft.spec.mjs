@@ -10,17 +10,7 @@ const manifest = JSON.parse(
 );
 const siteBase = manifest.siteBase ?? '/';
 
-/** How each application signals that it finished starting up. */
-const READY = {
-  photocraft: 'window.wasmBindings !== undefined',
-  cadcraft: 'window.wasmBindings !== undefined',
-  gridcraft: 'window.wasmBindings !== undefined',
-  deckcraft: 'window.wasmBindings !== undefined',
-  pdfcraft: 'window.wasmBindings !== undefined',
-  filmcraft: 'window.filmcraftLoad && window.filmcraftLoad.readyMs > 0',
-  soundcraft: 'window.wasmBindings !== undefined',
-  wordcraft: 'window.wasmBindings !== undefined',
-};
+const READY = 'window.wasmBindings !== undefined';
 
 /**
  * The operation every application can perform in a test.
@@ -50,51 +40,10 @@ const OPERATIONS = {
     }),
     changed: 0.05,
   },
-  cadcraft: {
-    kind: 'sequence',
-    what: 'the LINE command',
-    steps: [
-      { click: { x: 600, y: 688 } },
-      { type: 'LINE' },
-      { key: 'Enter' },
-      { type: '100,100' },
-      { key: 'Enter' },
-      { type: '400,400' },
-      { key: 'Enter' },
-    ],
-    changed: 0.01,
-  },
-  deckcraft: {
-    kind: 'click',
-    what: 'the second slide',
-    at: { x: 85, y: 380 },
-    changed: 0.05,
-  },
-  gridcraft: {
-    kind: 'sequence',
-    what: 'a value in cell A1',
-    steps: [
-      { click: { x: 70, y: 230 } },
-      { type: '42' },
-      { key: 'Enter' },
-    ],
-    region: { x: 0, y: 190, width: 420, height: 140 },
-    changed: 0.003,
-  },
-  filmcraft: {
-    kind: 'click',
-    what: 'a clip in the timeline',
-    at: { x: 670, y: 555 },
-    // The inspector on the right fills in when a clip is selected. The
-    // change is measured there, where it happens, instead of over the
-    // whole window.
-    region: { x: 1000, y: 50, width: 280, height: 300 },
-    changed: 0.01,
-  },
   soundcraft: {
-    kind: 'sequence',
+    kind: 'key',
     what: 'the transport (Space)',
-    steps: [{ key: 'Space' }],
+    key: 'Space',
     changed: 0.002,
   },
   wordcraft: {
@@ -301,7 +250,7 @@ for (const app of manifest.apps) {
       const response = await page.goto(`${siteBase}${app.id}/`);
       expect(response?.status()).toBe(200);
 
-      await page.waitForFunction(READY[app.id], undefined, { timeout: 180000 });
+      await page.waitForFunction(READY, undefined, { timeout: 180000 });
 
       const canvas = page.locator('canvas').first();
       await expect(canvas).toBeVisible();
@@ -320,26 +269,19 @@ for (const app of manifest.apps) {
       const operation = OPERATIONS[app.id];
       const { errors } = watch(page, app);
       await page.goto(`${siteBase}${app.id}/`);
-      await page.waitForFunction(READY[app.id], undefined, { timeout: 180000 });
+      await page.waitForFunction(READY, undefined, { timeout: 180000 });
 
       const helper = await page.context().newPage();
-      const shot = (clip) => page.screenshot(clip ? { clip } : {});
-      const before = await shot(operation.region);
+      const before = await page.screenshot();
       if (operation.kind === 'drop') {
         await dropFile(page, operation.file());
       } else if (operation.kind === 'click') {
         await page.mouse.click(operation.at.x, operation.at.y);
       } else {
-        for (const step of operation.steps) {
-          if (step.click) await page.mouse.click(step.click.x, step.click.y);
-          else if (step.type)
-            await page.keyboard.type(step.type, { delay: 50 });
-          else if (step.key) await page.keyboard.press(step.key);
-          else if (step.wait) await page.waitForTimeout(step.wait);
-        }
+        await page.keyboard.press(operation.key);
       }
       await page.waitForTimeout(8000);
-      const after = await shot(operation.region);
+      const after = await page.screenshot();
       const difference = await pixelDifference(helper, before, after);
       await helper.close();
       // Reported so COMPATIBILITY.md's "Measured change" column can be

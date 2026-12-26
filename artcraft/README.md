@@ -1,28 +1,25 @@
 # ArtCraft Creative Suite on GitHub Pages
 
-This folder holds the deployment of eight upstream applications from the
+This folder holds the deployment of four upstream applications from the
 [Storytold](https://github.com/storytold) organisation under this site's
 GitHub Pages deployment.
 
 | Application | Path            | Upstream                                                          |
 | ----------- | --------------- | ----------------------------------------------------------------- |
 | PhotoCraft  | `/photocraft/`  | [storytold/photocraft](https://github.com/storytold/photocraft)   |
-| CADCraft    | `/cadcraft/`    | [storytold/cadcraft](https://github.com/storytold/cadcraft)       |
-| GridCraft   | `/gridcraft/`   | [storytold/gridcraft](https://github.com/storytold/gridcraft)     |
-| DeckCraft   | `/deckcraft/`   | [storytold/deckcraft](https://github.com/storytold/deckcraft)     |
 | PdfCraft    | `/pdfcraft/`    | [storytold/pdfcraft](https://github.com/storytold/pdfcraft)       |
-| FilmCraft   | `/filmcraft/`   | [storytold/filmcraft](https://github.com/storytold/filmcraft)     |
 | SoundCraft  | `/soundcraft/`  | [storytold/soundcraft](https://github.com/storytold/soundcraft)   |
 | WordCraft   | `/wordcraft/`   | [storytold/wordcraft](https://github.com/storytold/wordcraft)     |
 
-The landing page at `/crafting/` groups eight browser tools and twelve
+The landing page at `/crafting/` groups four browser tools and sixteen
 additional projects by category. Entries in the manifest's `catalog` array
 link to GitHub. The build downloads only entries in `apps`.
 
 | Category | Additional projects on GitHub |
 | --- | --- |
-| Images, design and drafting | VectorCraft, FigCraft, LightCraft, DesignCraft, FontCraft, StencilCraft, TextureCraft, MaterialCraft |
-| Video, audio and motion | EffectCraft, AniCraft, LoopCraft |
+| Images, design and drafting | CADCraft, VectorCraft, FigCraft, LightCraft, DesignCraft, FontCraft, StencilCraft, TextureCraft, MaterialCraft |
+| Documents and presentations | GridCraft, DeckCraft |
+| Video, audio and motion | FilmCraft, EffectCraft, AniCraft, LoopCraft |
 | Utilities | Craft Anything |
 
 The applications are the upstream

@@ -244,11 +244,6 @@ ${sections}
           document storage, so save or export before you close the tab.
         </li>
         <li>
-          FilmCraft decodes video with WebCodecs, which means Chromium-based
-          browsers today. The other applications work in current Firefox and
-          Safari as well.
-        </li>
-        <li>
           These are community deployments of the upstream projects. The upstream
           authors ship the official binaries; this site only republishes their
           release builds.

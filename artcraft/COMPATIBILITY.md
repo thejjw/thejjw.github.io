@@ -11,15 +11,11 @@ Pages.
 | Application | Version | Release archive | WebAssembly                            | Isolation headers | Subdirectory             | Runtime                                | Status             |
 | ----------- | ------- | --------------- | -------------------------------------- | ----------------- | ------------------------ | -------------------------------------- | ------------------ |
 | PhotoCraft  | 0.16.0  | 11.6 MiB        | 11.5 MiB, gzipped and split into parts | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
-| CADCraft    | 0.21.0 | 17.1 MiB | 46.1 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
-| GridCraft   | 0.20.0 | 13.8 MiB | 37.1 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
-| DeckCraft   | 0.20.0 | 13.5 MiB | 36.8 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 | PdfCraft    | 0.23.2 | 47.2 MiB | 111.2 MiB, plus 3.2 MiB OCR worker and 2.4 and 9.3 MiB models | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
-| FilmCraft   | 0.21.1 | 22.4 MiB | 66.7 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2, WebCodecs for video  | deployed, verified |
 | SoundCraft  | 0.21.0 | 11.4 MiB | 29.9 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2, WebAudio for playback | deployed, verified |
 | WordCraft   | 0.21.0 | 42.0 MiB | 121.2 MiB, one file | not needed        | supported, relative URLs | WebGPU or WebGL2                       | deployed, verified |
 
-The [twelve additional projects](README.md) link to GitHub and have no
+The [sixteen additional projects](README.md) link to GitHub and have no
 local build to test.
 
 None of the pinned applications requires cross-origin isolation. PdfCraft
@@ -36,7 +32,7 @@ opens document links with `noopener`.
 | WebAssembly content type   | GitHub Pages serves `.wasm` as `application/wasm`, which the streaming compiler needs. Verified on the live site.                                                          |
 | Unknown paths must be 404  | GitHub Pages answers unknown paths with 404, which is what upstream asks for, so a missing file is visible instead of hidden behind the portfolio page.                    |
 | Largest file               | WordCraft ships a 121.2 MiB WebAssembly module in the Pages artifact.                                                                                                 |
-| Site size limit            | The eight builds total 478.1 MiB. The full site uses 947 MB of the 950 MB budget.                                                                                                                            |
+| Site size limit            | `npm run artcraft:validate` checks the assembled site against a 950 MB budget. |
 | Caching                    | GitHub Pages caches files with a stable name for a few minutes. A hard reload bypasses the cached copy.                                                                     |
 | Subdirectory deployment    | All applications load their assets through relative URLs, so they work under `/photocraft/` and the other paths.                                                           |
 
@@ -57,47 +53,34 @@ the measured area does not change:
 | Application | Operation                                                       | Measured change          |
 | ----------- | --------------------------------------------------------------- | ------------------------ |
 | PhotoCraft  | drop a PNG on the canvas, the image opens                       | 96 % of the screen       |
-| CADCraft    | the `LINE` command, then two points                             | 1.6 % of the screen      |
-| GridCraft   | type `42` into cell A1                                          | 2.1 % of the A1 region   |
-| DeckCraft   | click the second slide in the sidebar                           | 7.2 % of the screen      |
 | PdfCraft    | drop a PDF on the canvas, the document opens                    | 31 % of the screen       |
-| FilmCraft   | click a clip in the timeline, the inspector fills in            | 4.4 % of the inspector   |
 | SoundCraft  | press Space, the transport starts                               | 0.46 % of the screen     |
 | WordCraft   | click the "Blank document" tile, the document opens             | 83 % of the screen       |
 
 The percentages are the values the last run of the suite reported against the
-pinned builds at 1280x720 with SwiftShader. Where the operation changes a
-small part of the window, the test measures that region instead and the
-percentage refers to the region.
+pinned builds at 1280x720 with SwiftShader.
 
 The click positions belong to the pinned versions and to the 1280x720
 viewport of the test configuration. A version bump can move them, and the
 test then says so.
 
-FilmCraft is the one application whose file opening is not covered by an
-automated test: its web build exposes no automation API and opens its file
-dialog from the application's own menu, which a headless browser cannot
-drive. The automated operation for FilmCraft is therefore a selection in
-the timeline; opening a media file in FilmCraft has to be checked by hand.
-CADCraft, GridCraft, DeckCraft, SoundCraft and WordCraft are driven through
-their command line, cells, slide sidebar, transport and start screen instead
-of opening a document.
+SoundCraft and WordCraft are tested through their transport and start
+screen respectively, rather than by opening a document.
 
 ## What the tests cannot cover
 
 - **WebGPU.** Headless Chromium has no GPU adapter, so the tests exercise the
   WebGL2 and software rasterizer paths. The WebGPU path needs a browser with
   a working driver.
-- **Audio and video.** FilmCraft's decode and playback need a real browser
-  with audio output, and SoundCraft's WebAudio playback only starts after a
+- **Audio.** SoundCraft's WebAudio playback only starts after a
   user gesture, so the headless run proves the transport reacts but not that
   sound is audible.
 - **The file picker.** The tests drop a file onto the canvas instead of
   using the operating system's file dialog.
 - **Downloads and exports.** Saving a file goes through the browser's
   download flow, which a test cannot inspect.
-- **Local storage.** GridCraft and WordCraft keep their preferences in the
-  browser's storage, as their `HOSTING.md` states; a fresh browser profile
+- **Local storage.** WordCraft keeps its preferences in the
+  browser's storage, as its `HOSTING.md` states; a fresh browser profile
   starts with defaults.
 - **Performance.** Software rendering is far slower than a GPU; the timings
   in the logs of the test run say nothing about real hardware.

@@ -44,60 +44,6 @@
       "notes": "The app's WebAssembly ships gzip-compressed and split into parts, so it survives hosts with a 25 MiB file cap. Pinned at 0.16.0: the web builds of 0.17.0 and 0.24.6 have a packaging error that prevents startup (upstream storytold/photocraft#10017)."
     },
     {
-      "id": "cadcraft",
-      "category": "design",
-      "name": "CADCraft",
-      "accent": "#14a3c7",
-      "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.cadcraft.png",
-      "tag": "v0.21.0",
-      "version": "0.21.0",
-      "asset": "cadcraft-web-0.21.0.zip",
-      "sha256": "196dcb94489b088079790378ee331765d7abf4738da262563ceb08019b408ee3",
-      "repo": "https://github.com/storytold/cadcraft",
-      "releaseUrl": "https://github.com/storytold/cadcraft/releases/tag/v0.21.0",
-      "license": ["Apache-2.0", "MIT"],
-      "summary": "Computer-aided design and drafting: 2D and 3D drawing, object snaps, layers, dimensions and DXF files.",
-      "requires": ["WebGPU or WebGL2"],
-      "status": "available",
-      "notes": "Upstream is in early development. The desktop JSON control channel is not part of the web build."
-    },
-    {
-      "id": "gridcraft",
-      "category": "documents",
-      "name": "GridCraft",
-      "accent": "#1f9d55",
-      "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.gridcraft.png",
-      "tag": "v0.20.0",
-      "version": "0.20.0",
-      "asset": "gridcraft-web-0.20.0.zip",
-      "sha256": "0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e",
-      "repo": "https://github.com/storytold/gridcraft",
-      "releaseUrl": "https://github.com/storytold/gridcraft/releases/tag/v0.20.0",
-      "license": ["Apache-2.0", "MIT"],
-      "summary": "Spreadsheet: formulas, tables, charts, pivot tables and XLSX workbooks.",
-      "requires": ["WebGPU or WebGL2"],
-      "status": "available",
-      "notes": "Upstream is in alpha. Workbooks are opened and saved through the browser; nothing is stored on a server."
-    },
-    {
-      "id": "deckcraft",
-      "category": "documents",
-      "name": "DeckCraft",
-      "accent": "#f26b1d",
-      "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.deckcraft.png",
-      "tag": "v0.20.0",
-      "version": "0.20.0",
-      "asset": "deckcraft-web-0.20.0.zip",
-      "sha256": "43df09982a8472b7abf3519b9018c049f3b5024e77f7983ed7fd9644860e0551",
-      "repo": "https://github.com/storytold/deckcraft",
-      "releaseUrl": "https://github.com/storytold/deckcraft/releases/tag/v0.20.0",
-      "license": ["Apache-2.0", "MIT"],
-      "summary": "Presentations and slide shows: layouts, shapes, charts, transitions and PPTX files.",
-      "requires": ["WebGPU or WebGL2"],
-      "status": "available",
-      "notes": "Upstream is in alpha, heading for beta. The web build keeps no preferences between visits."
-    },
-    {
       "id": "pdfcraft",
       "category": "documents",
       "name": "PdfCraft",
@@ -114,27 +60,6 @@
       "requires": ["WebGPU or WebGL2"],
       "status": "available",
       "notes": "Pure client side: PDFs are read from the browser file picker and never uploaded."
-    },
-    {
-      "id": "filmcraft",
-      "category": "media",
-      "name": "FilmCraft",
-      "accent": "#a78bfa",
-      "icon": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.filmcraft.png",
-      "tag": "v0.21.1",
-      "version": "0.21.1",
-      "asset": "filmcraft-web-0.21.1.zip",
-      "sha256": "76ac2218397c3a1452dd3b9c7f434be1040820e9d4eff0d6c25f272276200854",
-      "repo": "https://github.com/storytold/filmcraft",
-      "releaseUrl": "https://github.com/storytold/filmcraft/releases/tag/v0.21.1",
-      "license": ["Apache-2.0", "MIT"],
-      "summary": "Non-linear video editor: cut, trim and composite clips, with audio.",
-      "requires": [
-        "WebGPU or WebGL2",
-        "WebCodecs for video decode (Chromium-based browsers)"
-      ],
-      "status": "available",
-      "notes": "Uses an AudioWorklet for audio; video decode falls back to slower paths on browsers without WebCodecs."
     },
     {
       "id": "soundcraft",
@@ -174,6 +99,34 @@
     }
   ],
   "catalog": [
+    {
+      "id": "cadcraft",
+      "category": "design",
+      "name": "CADCraft",
+      "summary": "Computer-aided design and drafting: 2D and 3D drawing, object snaps, layers, dimensions and DXF files.",
+      "repo": "https://github.com/storytold/cadcraft"
+    },
+    {
+      "id": "gridcraft",
+      "category": "documents",
+      "name": "GridCraft",
+      "summary": "Spreadsheet: formulas, tables, charts, pivot tables and XLSX workbooks.",
+      "repo": "https://github.com/storytold/gridcraft"
+    },
+    {
+      "id": "deckcraft",
+      "category": "documents",
+      "name": "DeckCraft",
+      "summary": "Presentations and slide shows: layouts, shapes, charts, transitions and PPTX files.",
+      "repo": "https://github.com/storytold/deckcraft"
+    },
+    {
+      "id": "filmcraft",
+      "category": "media",
+      "name": "FilmCraft",
+      "summary": "Non-linear video editor: cut, trim and composite clips, with audio.",
+      "repo": "https://github.com/storytold/filmcraft"
+    },
     {
       "id": "vectorcraft",
       "category": "design",
