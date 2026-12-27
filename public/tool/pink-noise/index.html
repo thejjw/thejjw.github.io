@@ -45,9 +45,36 @@
     svg { width: 1.25rem; height: 1.25rem; fill: currentColor; }
     #pause, .playing #play { display: none; }
     .playing #pause { display: block; }
-    canvas { display: block; width: 100%; margin: 1.75rem 0; border-radius: 1.2rem; }
+    canvas { display: block; width: 100%; margin: 1.25rem 0 0; border-radius: 1.2rem; }
     .row { font-size: 1.125rem; font-weight: 560; }
-    output, #remaining { font-variant-numeric: tabular-nums; color: var(--pink); }
+    output, .clock strong { font-variant-numeric: tabular-nums; color: var(--pink); }
+    .clock {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: clamp(1rem, 5vw, 2.5rem);
+      margin: 1rem 0;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    .clock > :first-child { text-align: right; }
+    .clock strong { display: block; font-size: 1.45rem; font-weight: 560; line-height: 1.2; }
+    #hourglass { width: 2rem; height: 2.75rem; color: var(--pink); --sand: .65; }
+    .sand { transform-box: fill-box; transform-origin: center bottom; }
+    .upper { transform: scale(var(--sand)); }
+    .lower { transform: scaleY(calc(1 - var(--sand))); }
+    .stream { visibility: hidden; }
+    @media (prefers-reduced-motion: no-preference) {
+      .clock.running .stream { visibility: visible; animation: fall .65s linear infinite; }
+      .clock.continuous #hourglass { animation: flip 12s ease-in-out infinite paused; }
+      .clock.continuous .sand { animation: drain 12s linear infinite paused; }
+      .clock.continuous .lower { animation-name: collect; }
+      .clock.continuous.running #hourglass, .clock.continuous.running .sand { animation-play-state: running; }
+    }
+    @keyframes fall { to { stroke-dashoffset: -6; } }
+    @keyframes drain { from { transform: scale(1); } 92%, to { transform: scale(0); } }
+    @keyframes collect { from { transform: scaleY(0); } 92%, to { transform: scaleY(1); } }
+    @keyframes flip { 0%, 92% { transform: rotate(0); } to { transform: rotate(180deg); } }
     input[type="range"] { width: 100%; min-width: 0; margin: 0; height: 2.75rem; accent-color: var(--pink); cursor: pointer; }
     #volume { margin: 0 0 1rem; }
     .layers { margin-bottom: 1.25rem; }
@@ -104,7 +131,9 @@
       header { gap: .5rem; }
       main { padding-block: 1.25rem; }
       h1 { font-size: clamp(1.65rem, 8vw, 2rem); }
-      canvas { aspect-ratio: 2.4; object-fit: cover; margin: 1rem 0; }
+      canvas { margin-top: 1rem; }
+      .clock { margin: .65rem 0; }
+      .clock strong { font-size: 1.25rem; }
       .layer { grid-template-columns: 8.75rem minmax(0, 1fr) 2.7rem; gap: .45rem; font-size: .95rem; }
       .layer label { gap: .45rem; }
     }
@@ -127,6 +156,17 @@
     </header>
     <p id="error" role="alert"></p>
     <canvas width="1440" height="600" aria-hidden="true"></canvas>
+    <div class="clock" role="timer" aria-label="Playback time">
+      <div>Elapsed<strong id="elapsed">00:00</strong></div>
+      <svg id="hourglass" viewBox="0 0 32 44" aria-hidden="true">
+        <path d="M4 2h24M4 42h24M6 3c0 12 3 13 9 19C9 28 6 29 6 41M26 3c0 12-3 13-9 19 6 6 9 7 9 19"
+              fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/>
+        <path class="sand upper" d="M9 7h14c0 5-3 8-7 12-4-4-7-7-7-12"/>
+        <path class="sand lower" d="M9 38c0-5 3-8 7-12 4 4 7 7 7 12Z"/>
+        <path class="stream" d="M16 19v18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 4"/>
+      </svg>
+      <div>Remaining<strong id="remaining">No timer</strong></div>
+    </div>
     <div class="layers" role="group" aria-label="Sound layers">
       <div class="layer">
         <label><input type="checkbox" role="switch" checked>Pink noise</label>
@@ -150,10 +190,7 @@
     </div>
     <input type="range" id="volume" min="0" max="100" value="25">
     <div role="radiogroup" aria-labelledby="timer" aria-describedby="note">
-      <div class="row">
-        <span id="timer">Stop after</span>
-        <span id="remaining"></span>
-      </div>
+      <div class="row" id="timer">Stop after</div>
       <div class="options">
         <label><input type="radio" name="timer" value="0" checked><span>Off</span></label>
         <label><input type="radio" name="timer" value="25"><span>25 min</span></label>
@@ -169,18 +206,32 @@
   <script type="module">
     const toggle = document.querySelector('#toggle');
     const volume = document.querySelector('#volume');
+    const clock = document.querySelector('.clock');
+    const hourglass = document.querySelector('#hourglass');
+    const elapsed = document.querySelector('#elapsed');
     const remaining = document.querySelector('#remaining');
     const error = document.querySelector('#error');
     const options = document.querySelector('.options');
     let context, mixer, gain;
     let playing = false;
     let pendingMinutes;
+    let duration;
 
-    function showTime(seconds) {
+    function formatTime(seconds) {
       const hours = Math.floor(seconds / 3600);
       const minutes = Math.floor(seconds / 60) % 60;
       const pad = value => String(value).padStart(2, '0');
-      remaining.textContent = `${hours ? hours + ':' : ''}${pad(minutes)}:${pad(seconds % 60)} left`;
+      return `${hours ? hours + ':' : ''}${pad(minutes)}:${pad(seconds % 60)}`;
+    }
+
+    function showRemaining(seconds) {
+      if (!duration) {
+        remaining.textContent = 'No timer';
+        hourglass.style.removeProperty('--sand');
+        return;
+      }
+      remaining.textContent = seconds ? formatTime(seconds) : 'Finished';
+      hourglass.style.setProperty('--sand', Math.min(1, seconds / duration));
     }
 
     function updateVolume() {
@@ -222,12 +273,13 @@
     function setPlaying(active) {
       playing = active;
       toggle.classList.toggle('playing', active);
+      clock.classList.toggle('running', active);
       toggle.querySelector('span').textContent = active ? 'Pause' : 'Play';
       toggle.removeAttribute('aria-disabled');
     }
 
     function play() {
-      if (pendingMinutes) showTime(pendingMinutes * 60);
+      if (pendingMinutes) showRemaining(duration);
       mixer.port.postMessage({ playing: true, minutes: pendingMinutes });
       pendingMinutes = undefined;
     }
@@ -237,8 +289,9 @@
       document.querySelector('#note').textContent = minutes
         ? 'Sound fades out over the last 10 seconds.'
         : 'Plays until you pause it.';
-      remaining.textContent = '';
-      if (minutes) showTime(minutes * 60);
+      clock.classList.toggle('continuous', !minutes);
+      duration = minutes * 60;
+      showRemaining(duration);
       pendingMinutes = minutes;
       if (playing) play();
     }
@@ -246,6 +299,7 @@
     function audioFailed() {
       context?.close();
       context = mixer = gain = undefined;
+      elapsed.textContent = formatTime(0);
       setPlaying(false);
       chooseTimer();
       error.textContent = 'Could not start audio. Use a current browser over HTTPS or localhost and allow sound.';
@@ -259,12 +313,14 @@
         mixer = new AudioWorkletNode(context, 'sound-mixer', { numberOfInputs: 0, outputChannelCount: [1] });
         mixer.onprocessorerror = audioFailed;
         mixer.port.onmessage = ({ data }) => {
-          if (data.seconds) showTime(data.seconds);
+          if (data.elapsed !== undefined) {
+            elapsed.textContent = formatTime(data.elapsed);
+            if (duration && Number.isFinite(data.remaining)) showRemaining(data.remaining);
+          }
           if (data.stopped) {
             context.suspend();
             setPlaying(false);
             if (data.finished) {
-              remaining.textContent = 'Finished';
               pendingMinutes = Number(options.querySelector(':checked').value);
             }
           }

@@ -70,6 +70,7 @@ class SoundMixer extends AudioWorkletProcessor {
     this.pad = new AmbientPad();
     this.b0 = this.b1 = this.b2 = this.b3 = this.b4 = this.b5 = this.b6 = 0;
     this.level = 0;
+    this.elapsed = 0;
     this.remaining = Infinity;
     this.playing = false;
     this.port.onmessage = ({ data }) => {
@@ -80,8 +81,17 @@ class SoundMixer extends AudioWorkletProcessor {
       }
       if (data.minutes !== undefined) {
         this.remaining = data.minutes ? data.minutes * 60 * sampleRate : Infinity;
+        this.reportTime();
       }
     };
+  }
+
+  // Publish whole seconds only, keeping the fractional frames across pauses.
+  reportTime() {
+    this.port.postMessage({
+      elapsed: Math.floor(this.elapsed / sampleRate),
+      remaining: Math.ceil(this.remaining / sampleRate),
+    });
   }
 
   // Paul Kellet's pink filter: https://www.firstpr.com.au/dsp/pink-noise/
@@ -103,7 +113,9 @@ class SoundMixer extends AudioWorkletProcessor {
   process(inputs, outputs, { pink, rain, pad }) {
     if (!this.playing && !this.level) return true;
     const samples = outputs[0][0];
-    const before = Math.ceil(this.remaining / sampleRate);
+    const elapsedBefore = Math.floor(this.elapsed / sampleRate);
+    const remainingBefore = Math.ceil(this.remaining / sampleRate);
+    if (this.playing) this.elapsed += Math.min(samples.length, this.remaining);
     for (let i = 0; i < samples.length; i++) {
       // Constant AudioParams supply just one value for the entire block.
       const pinkLevel = pink[i] ?? pink[0];
@@ -128,12 +140,19 @@ class SoundMixer extends AudioWorkletProcessor {
       samples[i] = mix * this.level;
       if (!this.level) {
         this.playing = false;
+        if (!this.remaining) {
+          this.reportTime();
+          this.elapsed = 0;
+        }
         this.port.postMessage({ stopped: true, finished: !this.remaining });
-        break;
+        return true;
       }
     }
-    const seconds = Math.ceil(this.remaining / sampleRate);
-    if (seconds && seconds !== before) this.port.postMessage({ seconds });
+    // A timer selected mid-session can tick between elapsed-second boundaries.
+    if (Math.floor(this.elapsed / sampleRate) !== elapsedBefore ||
+        Math.ceil(this.remaining / sampleRate) !== remainingBefore) {
+      this.reportTime();
+    }
     return true;
   }
 }
