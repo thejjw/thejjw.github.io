@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141118">
+  <title>Pink Noise for Study and Sleep</title>
+  <link rel="stylesheet" href="font.css">
+  <style>
+    :root {
+      color-scheme: dark;
+      --pink: #ffb5c0;
+      --muted: #c4b6c1;
+      background: #141118;
+      color: #fff5f6;
+      font: 16px/1.45 Figtree, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100svh; display: grid; place-items: center; }
+    main { width: min(100%, 46rem); padding: 2rem clamp(1rem, 5vw, 3rem); }
+    header, .row, button { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    h1, p { margin: 0; }
+    h1 { font-size: clamp(2rem, 6vw, 3.25rem); line-height: 1.18; letter-spacing: -.025em; font-weight: 610; }
+    p { color: var(--muted); margin-top: .3rem; }
+    button {
+      font: inherit;
+      font-weight: 650;
+      font-size: 1.15rem;
+      border: none;
+      border-radius: 3rem;
+      color: #311722;
+      background: var(--pink);
+      cursor: pointer;
+      justify-content: center;
+      gap: .6rem;
+      min-width: 8rem;
+      min-height: 3.6rem;
+    }
+    button:hover { background: #ffced5; }
+    button:active { transform: scale(.98); }
+    button:focus-visible, input:focus-visible, input:focus-visible + span {
+      outline: 3px solid white;
+      outline-offset: 4px;
+    }
+    svg { width: 1.25rem; height: 1.25rem; fill: currentColor; }
+    #pause, .playing #play { display: none; }
+    .playing #pause { display: block; }
+    canvas { display: block; width: 100%; margin: 1.75rem 0; border-radius: 1.2rem; }
+    .row { font-size: 1.125rem; font-weight: 560; }
+    output, #remaining { font-variant-numeric: tabular-nums; color: var(--pink); }
+    #volume { width: 100%; margin: .25rem 0 1.25rem; height: 2.5rem; accent-color: var(--pink); cursor: pointer; }
+    .options { display: grid; grid-template-columns: repeat(6, 1fr); gap: .5rem; margin-top: .9rem; }
+    .options label { position: relative; cursor: pointer; }
+    .options input { position: absolute; opacity: 0; margin: 0; }
+    .options span {
+      display: block;
+      text-align: center;
+      border-radius: .75rem;
+      padding: .8rem 0;
+      background: #27222c;
+      border: 1px solid transparent;
+      font-weight: 560;
+    }
+    .options label:hover span { background: #372e39; }
+    .options :checked + span { background: #412934; color: var(--pink); border-color: var(--pink); }
+    #note { margin-top: 1rem; font-size: .95rem; }
+    #error { color: var(--pink); }
+    @media (max-width: 32rem) {
+      .options { grid-template-columns: repeat(3, 1fr); }
+      button { min-width: 6.4rem; min-height: 3rem; gap: .35rem; font-size: 1rem; }
+      header { gap: .5rem; }
+      canvas { width: 100%; aspect-ratio: 1.8; object-fit: cover; margin: 1.4rem 0; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Pink noise</h1>
+        <p>For study and sleep</p>
+      </div>
+      <button type="button" class="ts-button" id="toggle">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path id="play" d="M5 4Q5 1 8 3L21 11Q23 12 21 13L8 21Q5 23 5 20Z"/>
+          <path id="pause" d="M5 3h5v18H5zM14 3h5v18h-5z"/>
+        </svg>
+        <span>Play</span>
+      </button>
+    </header>
+    <p id="error" role="alert"></p>
+    <canvas width="1440" height="600" aria-hidden="true"></canvas>
+    <div class="row">
+      <label for="volume">Volume</label>
+      <output for="volume" id="percent">25%</output>
+    </div>
+    <input type="range" id="volume" min="0" max="100" value="25">
+    <div role="radiogroup" aria-labelledby="timer" aria-describedby="note">
+      <div class="row">
+        <span id="timer">Stop after</span>
+        <span id="remaining"></span>
+      </div>
+      <div class="options">
+        <label><input type="radio" name="timer" value="0" checked><span>Off</span></label>
+        <label><input type="radio" name="timer" value="25"><span>25 min</span></label>
+        <label><input type="radio" name="timer" value="45"><span>45 min</span></label>
+        <label><input type="radio" name="timer" value="60"><span>1 hour</span></label>
+        <label><input type="radio" name="timer" value="120"><span>2 hours</span></label>
+        <label><input type="radio" name="timer" value="480"><span>8 hours</span></label>
+      </div>
+    </div>
+    <p id="note">Plays until you pause it.</p>
+  </main>
+  <script src="landscape.js"></script>
+  <script type="module">
+    const toggle = document.querySelector('#toggle');
+    const volume = document.querySelector('#volume');
+    const remaining = document.querySelector('#remaining');
+    const error = document.querySelector('#error');
+    const options = document.querySelector('.options');
+    let context, noise, gain;
+    let playing = false;
+    let pendingMinutes;
+
+    function showTime(seconds) {
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor(seconds / 60) % 60;
+      const pad = value => String(value).padStart(2, '0');
+      remaining.textContent = `${hours ? hours + ':' : ''}${pad(minutes)}:${pad(seconds % 60)} left`;
+    }
+
+    function updateVolume() {
+      document.querySelector('#percent').value = `${volume.value}%`;
+      if (gain) gain.gain.setTargetAtTime(volume.valueAsNumber / 100, context.currentTime, 0.015);
+    }
+
+    function setPlaying(active) {
+      playing = active;
+      toggle.classList.toggle('playing', active);
+      toggle.querySelector('span').textContent = active ? 'Pause' : 'Play';
+      toggle.removeAttribute('aria-disabled');
+    }
+
+    function play() {
+      if (pendingMinutes) showTime(pendingMinutes * 60);
+      noise.port.postMessage({ playing: true, minutes: pendingMinutes });
+      pendingMinutes = undefined;
+    }
+
+    function chooseTimer() {
+      const minutes = Number(options.querySelector(':checked').value);
+      document.querySelector('#note').textContent = minutes
+        ? 'Sound fades out over the last 10 seconds.'
+        : 'Plays until you pause it.';
+      remaining.textContent = '';
+      if (minutes) showTime(minutes * 60);
+      pendingMinutes = minutes;
+      if (playing) play();
+    }
+
+    function audioFailed() {
+      context?.close();
+      context = noise = gain = undefined;
+      setPlaying(false);
+      chooseTimer();
+      error.textContent = 'Could not start audio. Use a current browser over HTTPS or localhost and allow sound.';
+    }
+
+    async function start() {
+      if (!context) {
+        context = new AudioContext();
+        await context.resume();
+        await context.audioWorklet.addModule('./processor.js');
+        noise = new AudioWorkletNode(context, 'pink-noise', { numberOfInputs: 0, outputChannelCount: [1] });
+        noise.onprocessorerror = audioFailed;
+        noise.port.onmessage = ({ data }) => {
+          if (data.seconds) showTime(data.seconds);
+          if (data.stopped) {
+            context.suspend();
+            setPlaying(false);
+            if (data.finished) {
+              remaining.textContent = 'Finished';
+              pendingMinutes = Number(options.querySelector(':checked').value);
+            }
+          }
+        };
+        gain = context.createGain();
+        gain.gain.value = volume.valueAsNumber / 100;
+        noise.connect(gain).connect(context.destination);
+      } else {
+        await context.resume();
+      }
+      setPlaying(true);
+      play();
+    }
+
+    volume.addEventListener('input', updateVolume);
+    options.addEventListener('change', chooseTimer);
+    toggle.addEventListener('click', () => {
+      if (toggle.hasAttribute('aria-disabled')) return;
+      toggle.setAttribute('aria-disabled', 'true');
+      error.textContent = '';
+      if (playing) {
+        playing = false;
+        noise.port.postMessage({ playing: false });
+      } else {
+        start().catch(audioFailed);
+      }
+    });
+    updateVolume();
+    chooseTimer();
+  </script>
+</body>
+</html>
