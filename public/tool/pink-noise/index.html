@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#141118">
-  <title>Pink Noise for Study and Sleep</title>
+  <title>Pink Noise, Rain and Ambient Sound Mixer for Study and Sleep</title>
   <link rel="stylesheet" href="font.css">
   <style>
     :root {
@@ -48,7 +48,40 @@
     canvas { display: block; width: 100%; margin: 1.75rem 0; border-radius: 1.2rem; }
     .row { font-size: 1.125rem; font-weight: 560; }
     output, #remaining { font-variant-numeric: tabular-nums; color: var(--pink); }
-    #volume { width: 100%; margin: .25rem 0 1.25rem; height: 2.5rem; accent-color: var(--pink); cursor: pointer; }
+    input[type="range"] { width: 100%; min-width: 0; margin: 0; height: 2.75rem; accent-color: var(--pink); cursor: pointer; }
+    #volume { margin: 0 0 1rem; }
+    .layers { margin-bottom: 1.25rem; }
+    .layer {
+      display: grid;
+      grid-template-columns: 10rem minmax(0, 1fr) 3rem;
+      gap: .9rem;
+      align-items: center;
+      font-weight: 560;
+    }
+    .layer label { display: flex; align-items: center; gap: .65rem; min-height: 3rem; cursor: pointer; }
+    .layer output { text-align: right; }
+    .layer input[type="checkbox"] {
+      appearance: none;
+      width: 2.25rem;
+      height: 1.35rem;
+      margin: 0;
+      border-radius: 1rem;
+      background: #68606e;
+      cursor: pointer;
+    }
+    .layer input[type="checkbox"]::before {
+      display: block;
+      content: "";
+      width: 1rem;
+      height: 1rem;
+      margin: .175rem;
+      border-radius: 50%;
+      background: white;
+    }
+    .layer input:checked { background: var(--pink); }
+    .layer input:checked::before { transform: translateX(.9rem); background: #311722; }
+    .layer:not(:has(:checked)), .layer:not(:has(:checked)) output { color: var(--muted); }
+    .layer:not(:has(:checked)) input[type="range"] { accent-color: #908694; }
     .options { display: grid; grid-template-columns: repeat(6, 1fr); gap: .5rem; margin-top: .9rem; }
     .options label { position: relative; cursor: pointer; }
     .options input { position: absolute; opacity: 0; margin: 0; }
@@ -69,7 +102,11 @@
       .options { grid-template-columns: repeat(3, 1fr); }
       button { min-width: 6.4rem; min-height: 3rem; gap: .35rem; font-size: 1rem; }
       header { gap: .5rem; }
-      canvas { width: 100%; aspect-ratio: 1.8; object-fit: cover; margin: 1.4rem 0; }
+      main { padding-block: 1.25rem; }
+      h1 { font-size: clamp(1.65rem, 8vw, 2rem); }
+      canvas { aspect-ratio: 2.4; object-fit: cover; margin: 1rem 0; }
+      .layer { grid-template-columns: 8.75rem minmax(0, 1fr) 2.7rem; gap: .45rem; font-size: .95rem; }
+      .layer label { gap: .45rem; }
     }
   </style>
 </head>
@@ -77,7 +114,7 @@
   <main>
     <header>
       <div>
-        <h1>Pink noise</h1>
+        <h1>Sound mixer</h1>
         <p>For study and sleep</p>
       </div>
       <button type="button" class="ts-button" id="toggle">
@@ -90,8 +127,25 @@
     </header>
     <p id="error" role="alert"></p>
     <canvas width="1440" height="600" aria-hidden="true"></canvas>
+    <div class="layers" role="group" aria-label="Sound layers">
+      <div class="layer">
+        <label><input type="checkbox" role="switch" checked>Pink noise</label>
+        <input type="range" id="pink" aria-label="Pink noise volume" value="100">
+        <output for="pink">100%</output>
+      </div>
+      <div class="layer">
+        <label><input type="checkbox" role="switch">Rain</label>
+        <input type="range" id="rain" aria-label="Rain volume" value="50">
+        <output for="rain">50%</output>
+      </div>
+      <div class="layer">
+        <label><input type="checkbox" role="switch">Ambient pad</label>
+        <input type="range" id="pad" aria-label="Ambient pad volume" value="40">
+        <output for="pad">40%</output>
+      </div>
+    </div>
     <div class="row">
-      <label for="volume">Volume</label>
+      <label for="volume">Master volume</label>
       <output for="volume" id="percent">25%</output>
     </div>
     <input type="range" id="volume" min="0" max="100" value="25">
@@ -118,7 +172,7 @@
     const remaining = document.querySelector('#remaining');
     const error = document.querySelector('#error');
     const options = document.querySelector('.options');
-    let context, noise, gain;
+    let context, mixer, gain;
     let playing = false;
     let pendingMinutes;
 
@@ -134,6 +188,37 @@
       if (gain) gain.gain.setTargetAtTime(volume.valueAsNumber / 100, context.currentTime, 0.015);
     }
 
+    const layers = Array.from(document.querySelectorAll('.layer'), row => {
+      const enabled = row.querySelector('[type="checkbox"]');
+      const slider = row.querySelector('[type="range"]');
+      const output = row.querySelector('output');
+
+      // Moving the slider brings a muted sound into the mix. Switching it
+      // off leaves the chosen level intact for the next time it is enabled.
+      function update() {
+        output.value = `${slider.value}%`;
+        if (!mixer) return;
+        const level = enabled.checked ? slider.valueAsNumber / 100 : 0;
+        const param = mixer.parameters.get(slider.id);
+        const now = context.currentTime;
+        const current = param.value;
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(playing ? current : level, now);
+        if (playing) param.linearRampToValueAtTime(level, now + 0.03);
+      }
+
+      enabled.addEventListener('change', () => {
+        if (enabled.checked && !slider.valueAsNumber) slider.value = slider.defaultValue;
+        update();
+      });
+      slider.addEventListener('input', () => {
+        enabled.checked = slider.valueAsNumber > 0;
+        update();
+      });
+      update();
+      return update;
+    });
+
     function setPlaying(active) {
       playing = active;
       toggle.classList.toggle('playing', active);
@@ -143,7 +228,7 @@
 
     function play() {
       if (pendingMinutes) showTime(pendingMinutes * 60);
-      noise.port.postMessage({ playing: true, minutes: pendingMinutes });
+      mixer.port.postMessage({ playing: true, minutes: pendingMinutes });
       pendingMinutes = undefined;
     }
 
@@ -160,7 +245,7 @@
 
     function audioFailed() {
       context?.close();
-      context = noise = gain = undefined;
+      context = mixer = gain = undefined;
       setPlaying(false);
       chooseTimer();
       error.textContent = 'Could not start audio. Use a current browser over HTTPS or localhost and allow sound.';
@@ -171,9 +256,9 @@
         context = new AudioContext();
         await context.resume();
         await context.audioWorklet.addModule('./processor.js');
-        noise = new AudioWorkletNode(context, 'pink-noise', { numberOfInputs: 0, outputChannelCount: [1] });
-        noise.onprocessorerror = audioFailed;
-        noise.port.onmessage = ({ data }) => {
+        mixer = new AudioWorkletNode(context, 'sound-mixer', { numberOfInputs: 0, outputChannelCount: [1] });
+        mixer.onprocessorerror = audioFailed;
+        mixer.port.onmessage = ({ data }) => {
           if (data.seconds) showTime(data.seconds);
           if (data.stopped) {
             context.suspend();
@@ -186,7 +271,8 @@
         };
         gain = context.createGain();
         gain.gain.value = volume.valueAsNumber / 100;
-        noise.connect(gain).connect(context.destination);
+        for (const update of layers) update();
+        mixer.connect(gain).connect(context.destination);
       } else {
         await context.resume();
       }
@@ -202,7 +288,7 @@
       error.textContent = '';
       if (playing) {
         playing = false;
-        noise.port.postMessage({ playing: false });
+        mixer.port.postMessage({ playing: false });
       } else {
         start().catch(audioFailed);
       }
