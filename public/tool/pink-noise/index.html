@@ -135,10 +135,28 @@
     }
     .options label:hover span { background: #372e39; }
     .options :checked + span { background: #412934; color: var(--pink); border-color: var(--pink); }
+    #custom { display: flex; align-items: center; gap: .6rem; margin-top: .75rem; }
+    #custom label { margin-right: auto; font-weight: 560; }
+    #custom small { display: block; color: var(--muted); font-weight: 400; }
+    #custom input {
+      width: 6rem;
+      min-width: 0;
+      padding: .65rem;
+      font: inherit;
+      color: inherit;
+      border: 1px solid #68606e;
+      background: #27222c;
+      border-radius: .75rem;
+    }
+    #custom button { min-width: 0; min-height: 2.8rem; padding: .6rem 1rem; font-size: 1rem; border-radius: .75rem; }
+    #custom.active label { color: var(--pink); }
+    #custom.active input { border-color: var(--pink); }
     #note { margin-top: 1rem; font-size: .95rem; }
     #error { color: var(--pink); }
     @media (max-width: 32rem) {
       .options { grid-template-columns: repeat(3, 1fr); }
+      #custom input { width: 5rem; padding-inline: .4rem; }
+      #custom button { padding-inline: .75rem; white-space: nowrap; }
       button { min-width: 6.4rem; min-height: 3rem; gap: .35rem; font-size: 1rem; }
       header { gap: .5rem; }
       main { padding-block: 1.25rem; }
@@ -261,6 +279,11 @@
         <label><input type="radio" name="timer" value="480"><span>8 hours</span></label>
       </div>
     </div>
+    <form id="custom">
+      <label for="minutes">Custom timer<small>1 to 1,440 minutes</small></label>
+      <input id="minutes" type="number" inputmode="numeric" min="1" max="1440" step="1" required>
+      <button type="submit">Set timer</button>
+    </form>
     <p id="note">Plays until you pause it.</p>
   </main>
   <script type="module">
@@ -272,6 +295,9 @@
     const remaining = document.querySelector('#remaining');
     const error = document.querySelector('#error');
     const options = document.querySelector('.options');
+    const custom = document.querySelector('#custom');
+    const minutesInput = document.querySelector('#minutes');
+    let customMinutes;
     let context, mixer, gain;
     let playing = false;
     let pendingMinutes;
@@ -294,8 +320,14 @@
 
     const preferences = loadPreferences();
     restoreVolume(volume, preferences.volume);
+    if (Number.isInteger(preferences.customMinutes)) {
+      minutesInput.valueAsNumber = preferences.customMinutes;
+      if (minutesInput.validity.valid) customMinutes = preferences.customMinutes;
+      else minutesInput.value = '';
+    }
     for (const option of options.querySelectorAll('input')) {
-      if (option.value === preferences.timer) option.checked = true;
+      if (preferences.timer === 'custom' && customMinutes) option.checked = false;
+      else if (option.value === preferences.timer) option.checked = true;
     }
 
     function formatTime(seconds) {
@@ -355,8 +387,12 @@
     });
 
     // Save committed changes, not every sample of a slider drag or timer tick.
-    document.querySelector('main').addEventListener('change', () => {
-      const settings = { volume: volume.valueAsNumber, timer: options.querySelector(':checked').value };
+    function savePreferences() {
+      const settings = {
+        volume: volume.valueAsNumber,
+        timer: options.querySelector(':checked')?.value ?? 'custom',
+        customMinutes,
+      };
       for (const { slider, enabled } of layers) {
         settings[slider.id] = { volume: slider.valueAsNumber, enabled: enabled.checked };
       }
@@ -366,7 +402,7 @@
         // Keep the mixer usable when site storage is blocked or full.
         if (!(error instanceof DOMException)) throw error;
       }
-    });
+    }
 
     function syncMotion() {
       clock.classList.toggle('running', playing && context.state === 'running');
@@ -387,9 +423,12 @@
     }
 
     function chooseTimer() {
-      const minutes = Number(options.querySelector(':checked').value);
+      const preset = options.querySelector(':checked');
+      const minutes = preset ? Number(preset.value) : customMinutes;
+      custom.classList.toggle('active', !preset);
+      const selection = preset ? '' : `Custom timer: ${minutes} min. `;
       document.querySelector('#note').textContent = minutes
-        ? 'Sound fades out over the last 10 seconds.'
+        ? `${selection}Sound fades out over the last 10 seconds.`
         : 'Plays until you pause it.';
       clock.classList.toggle('continuous', !minutes);
       duration = minutes * 60;
@@ -423,9 +462,7 @@
           if (data.stopped) {
             context.suspend();
             setPlaying(false);
-            if (data.finished) {
-              pendingMinutes = Number(options.querySelector(':checked').value);
-            }
+            if (data.finished) pendingMinutes = duration / 60;
           }
         };
         gain = context.createGain();
@@ -441,6 +478,17 @@
 
     volume.addEventListener('input', updateVolume);
     options.addEventListener('change', chooseTimer);
+    document.querySelector('main').addEventListener('change', event => {
+      if (event.target !== minutesInput) savePreferences();
+    });
+    custom.addEventListener('submit', event => {
+      event.preventDefault();
+      customMinutes = minutesInput.valueAsNumber;
+      const preset = options.querySelector(':checked');
+      if (preset) preset.checked = false;
+      chooseTimer();
+      savePreferences();
+    });
     toggle.addEventListener('click', () => {
       if (toggle.hasAttribute('aria-disabled')) return;
       toggle.setAttribute('aria-disabled', 'true');
