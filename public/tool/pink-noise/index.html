@@ -277,6 +277,27 @@
     let pendingMinutes;
     let duration;
 
+    const storageKey = 'pink-noise.preferences';
+
+    function loadPreferences() {
+      try {
+        return JSON.parse(localStorage.getItem(storageKey)) ?? {};
+      } catch (error) {
+        if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error;
+        return {};
+      }
+    }
+
+    function restoreVolume(slider, value) {
+      if (Number.isInteger(value) && value >= 0 && value <= 100) slider.valueAsNumber = value;
+    }
+
+    const preferences = loadPreferences();
+    restoreVolume(volume, preferences.volume);
+    for (const option of options.querySelectorAll('input')) {
+      if (option.value === preferences.timer) option.checked = true;
+    }
+
     function formatTime(seconds) {
       const hours = Math.floor(seconds / 3600);
       const minutes = Math.floor(seconds / 60) % 60;
@@ -303,6 +324,9 @@
       const enabled = row.querySelector('[type="checkbox"]');
       const slider = row.querySelector('[type="range"]');
       const output = row.querySelector('output');
+      const saved = preferences[slider.id];
+      restoreVolume(slider, saved?.volume);
+      if (typeof saved?.enabled === 'boolean') enabled.checked = saved.enabled;
 
       // Moving the slider brings a muted sound into the mix. Switching it
       // off leaves the chosen level intact for the next time it is enabled.
@@ -327,7 +351,21 @@
         update();
       });
       update();
-      return update;
+      return { slider, enabled, update };
+    });
+
+    // Save committed changes, not every sample of a slider drag or timer tick.
+    document.querySelector('main').addEventListener('change', () => {
+      const settings = { volume: volume.valueAsNumber, timer: options.querySelector(':checked').value };
+      for (const { slider, enabled } of layers) {
+        settings[slider.id] = { volume: slider.valueAsNumber, enabled: enabled.checked };
+      }
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(settings));
+      } catch (error) {
+        // Keep the mixer usable when site storage is blocked or full.
+        if (!(error instanceof DOMException)) throw error;
+      }
     });
 
     function syncMotion() {
@@ -392,7 +430,7 @@
         };
         gain = context.createGain();
         gain.gain.value = volume.valueAsNumber / 100;
-        for (const update of layers) update();
+        for (const { update } of layers) update();
         mixer.connect(gain).connect(context.destination);
       } else {
         await context.resume();
