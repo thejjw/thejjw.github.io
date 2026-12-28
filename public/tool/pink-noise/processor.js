@@ -10,7 +10,7 @@ const weather = {
 
 class Rain {
   constructor(style) {
-    this.slow = 1 - Math.exp(-tau * 320 / sampleRate);
+    this.slow = 1 - Math.exp((-tau * 320) / sampleRate);
     this.high = this.low = this.side = 0;
     this.smooth = 1 / (0.7 * sampleRate);
     // A fixed pool allows overlapping splashes without allocating during playback.
@@ -38,12 +38,14 @@ class Rain {
       this.swell = !this.swell;
       strength = strength * 0.35 + (this.swell ? 0.65 : 0);
     }
-    this.frames = Math.round((2 + Math.random() * (style === weather.steady ? 4 : 10)) * sampleRate);
+    this.frames = Math.round(
+      (2 + Math.random() * (style === weather.steady ? 4 : 10)) * sampleRate,
+    );
     this.target = style.low + (style.high - style.low) * strength;
-    this.density = style.drops * (0.4 + strength) / sampleRate;
+    this.density = (style.drops * (0.4 + strength)) / sampleRate;
     this.direction = (Math.random() - 0.5) * style.width * 0.5;
     const hz = style.cutoff * (1 + (Math.random() - 0.5) * style.width * 0.65);
-    this.cutoff = 1 - Math.exp(-tau * hz / sampleRate);
+    this.cutoff = 1 - Math.exp((-tau * hz) / sampleRate);
   }
 
   // Small drops are brighter and decay faster than large splashes.
@@ -52,7 +54,7 @@ class Rain {
       const drop = this.drops[i];
       if (drop.level > 0) continue;
       const size = Math.random();
-      drop.step = tau * (500 + (1 - size) * 2400) / sampleRate;
+      drop.step = (tau * (500 + (1 - size) * 2400)) / sampleRate;
       drop.phase = 0;
       drop.pan = (Math.random() * 2 - 1) * this.width;
       drop.level = 0.035 + size * size * 0.105;
@@ -74,7 +76,8 @@ class Rain {
     this.low += this.slow * (white - this.low);
     this.side += this.fast * (Math.random() * 2 - 1 - this.side);
     const center = this.wash * (0.34 * this.high + 0.22 * this.low);
-    const spread = this.side * this.wash * this.width * 0.19 + center * this.pan;
+    const spread =
+      this.side * this.wash * this.width * 0.19 + center * this.pan;
     this.left = center - spread;
     this.right = center + spread;
     if (Math.random() < this.rate) this.scatter();
@@ -92,10 +95,16 @@ class Rain {
 }
 
 // All voicings share the A major pentatonic scale, so long fades can overlap.
-const pitches = [110, 123.47, 138.59, 164.81, 185, 220, 246.94, 277.18, 329.63, 370];
+const pitches = [
+  110, 123.47, 138.59, 164.81, 185, 220, 246.94, 277.18, 329.63, 370,
+];
 const chords = [
-  [0, 3, 5, 7], [4, 5, 7, 8], [3, 6, 8, 9],
-  [1, 4, 6, 8], [2, 3, 5, 7], [0, 3, 6, 9],
+  [0, 3, 5, 7],
+  [4, 5, 7, 8],
+  [3, 6, 8, 9],
+  [1, 4, 6, 8],
+  [2, 3, 5, 7],
+  [0, 3, 6, 9],
 ];
 const styles = {
   gentle: { chord: 29, note: 10, motion: 0.35, fade: 3.2 },
@@ -109,7 +118,7 @@ class Reflection {
     this.buffer = new Float32Array(Math.round(seconds * sampleRate));
     this.index = 0;
     this.value = 0;
-    this.damping = 1 - Math.exp(-tau * 2400 / sampleRate);
+    this.damping = 1 - Math.exp((-tau * 2400) / sampleRate);
   }
 
   // Absorb high frequencies on each trip through the room.
@@ -123,11 +132,19 @@ class Reflection {
 class AmbientPad {
   constructor(mode) {
     this.time = 0;
-    this.voices = pitches.map(hz => ({
-      step: tau * hz / sampleRate, phase: Math.random() * tau,
-      level: 0, target: 0, pan: 0, drift: 0, color: 0, frames: 0,
+    this.voices = pitches.map((hz) => ({
+      step: (tau * hz) / sampleRate,
+      phase: Math.random() * tau,
+      level: 0,
+      target: 0,
+      pan: 0,
+      drift: 0,
+      color: 0,
+      frames: 0,
     }));
-    this.room = [0.0371, 0.0437, 0.0593, 0.0719].map(delay => new Reflection(delay));
+    this.room = [0.0371, 0.0437, 0.0593, 0.0719].map(
+      (delay) => new Reflection(delay),
+    );
     this.chord = -1;
     this.started = false;
     this.notePhase = this.noteLevel = this.noteStep = this.notePan = 0;
@@ -143,7 +160,9 @@ class AmbientPad {
     if (!this.still) {
       this.style = styles[mode];
       this.chordFrames = 0;
-      const next = Math.round((2 + Math.random() * this.style.note) * sampleRate);
+      const next = Math.round(
+        (2 + Math.random() * this.style.note) * sampleRate,
+      );
       if (!this.noteLevel) this.noteFrames = next;
       else if (next < this.noteFrames) {
         // Finish the current note smoothly when switching to a busier mode.
@@ -156,15 +175,23 @@ class AmbientPad {
 
   // Keep shared notes ringing, fading the other voices at different rates.
   changeChord() {
-    const offset = 1 + Math.floor(Math.random() * (this.started ? chords.length - 1 : chords.length));
+    const offset =
+      1 +
+      Math.floor(
+        Math.random() * (this.started ? chords.length - 1 : chords.length),
+      );
     this.chord = (this.chord + offset) % chords.length;
     const notes = chords[this.chord];
-    this.chordFrames = Math.round((this.style.chord + 11 * Math.random()) * sampleRate);
+    this.chordFrames = Math.round(
+      (this.style.chord + 11 * Math.random()) * sampleRate,
+    );
     for (let i = 0; i < this.voices.length; i++) {
       const voice = this.voices[i];
       const rank = notes.indexOf(i);
-      voice.target = rank < 0 ? 0 : (0.105 + Math.random() * 0.025) / (1 + 0.45 * rank);
-      voice.fade = 1 / (sampleRate * this.style.fade * (0.6 + Math.random() * 0.6));
+      voice.target =
+        rank < 0 ? 0 : (0.105 + Math.random() * 0.025) / (1 + 0.45 * rank);
+      voice.fade =
+        1 / (sampleRate * this.style.fade * (0.6 + Math.random() * 0.6));
       if (!this.started) voice.level = voice.target;
     }
     this.started = true;
@@ -175,18 +202,20 @@ class AmbientPad {
     const notes = chords[this.chord];
     const pitch = pitches[notes[Math.floor(Math.random() * notes.length)]];
     const motion = this.style.motion;
-    this.noteStep = tau * pitch * (pitch < 200 ? 4 : 2) / sampleRate;
+    this.noteStep = (tau * pitch * (pitch < 200 ? 4 : 2)) / sampleRate;
     this.notePan = (Math.random() - 0.5) * motion;
     this.noteLevel = (0.022 + motion * 0.035) * (0.7 + Math.random() * 0.3);
     this.attack = this.release = 1;
-    this.noteFrames = Math.round(this.style.note * (1 + Math.random()) * sampleRate);
+    this.noteFrames = Math.round(
+      this.style.note * (1 + Math.random()) * sampleRate,
+    );
     this.decay = Math.exp(-7 / this.noteFrames);
     this.rise = Math.exp(-1 / (sampleRate * (0.22 - 0.15 * motion)));
   }
 
   // Preserve the original drone in Still mode.
   drone() {
-    const t = tau * this.time++ / sampleRate;
+    const t = (tau * this.time++) / sampleRate;
     const low = Math.sin(110 * t) + 0.6 * Math.sin(110.085 * t);
     const fifth = Math.sin(165 * t) * (0.65 + 0.25 * Math.sin(t / 23));
     const upper = Math.sin(247.5 * t) * (0.3 + 0.27 * Math.sin(t / 37));
@@ -197,14 +226,17 @@ class AmbientPad {
   // Render into reusable fields; no per-sample arrays on the audio thread.
   sample() {
     const step = 1 / (2 * sampleRate);
-    this.blend = this.still ? Math.max(0, this.blend - step) : Math.min(1, this.blend + step);
+    this.blend = this.still
+      ? Math.max(0, this.blend - step)
+      : Math.min(1, this.blend + step);
     const dry = this.blend < 1 ? this.drone() * (1 - this.blend) : 0;
     this.left = this.right = dry;
     if (!this.blend) return;
 
     if (--this.chordFrames <= 0) this.changeChord();
     if (--this.noteFrames <= 0) this.ring();
-    let left = 0, right = 0;
+    let left = 0,
+      right = 0;
     for (let i = 0; i < this.voices.length; i++) {
       const v = this.voices[i];
       if (!v.target && v.level < 0.000001) continue;
@@ -221,7 +253,8 @@ class AmbientPad {
       v.color += (v.nextColor - v.color) * this.glide;
       v.phase += v.step * (1 + v.drift);
       if (v.phase >= tau) v.phase -= tau;
-      const tone = v.level * (Math.sin(v.phase) + v.color * Math.sin(2 * v.phase));
+      const tone =
+        v.level * (Math.sin(v.phase) + v.color * Math.sin(2 * v.phase));
       left += tone * (1 - v.pan);
       right += tone * (1 + v.pan);
     }
@@ -230,15 +263,22 @@ class AmbientPad {
       if (this.notePhase >= tau) this.notePhase -= tau;
       this.attack *= this.rise;
       this.release *= this.decay;
-      const bell = this.noteLevel * (1 - this.attack) * Math.max(0, this.release - Math.exp(-7)) *
-        (Math.sin(this.notePhase) + 0.24 * this.release * Math.sin(3 * this.notePhase));
+      const bell =
+        this.noteLevel *
+        (1 - this.attack) *
+        Math.max(0, this.release - Math.exp(-7)) *
+        (Math.sin(this.notePhase) +
+          0.24 * this.release * Math.sin(3 * this.notePhase));
       left += bell * (1 - this.notePan);
       right += bell * (1 + this.notePan);
     }
 
     // Orthogonal feedback mixing with gain below unity keeps the tail stable.
     const room = this.room;
-    const a = room[0].value, b = room[1].value, c = room[2].value, d = room[3].value;
+    const a = room[0].value,
+      b = room[1].value,
+      c = room[2].value,
+      d = room[3].value;
     room[0].push(left + 0.41 * (a + b + c + d));
     room[1].push(right + 0.41 * (a - b + c - d));
     room[2].push(0.41 * (a + b - c - d));
@@ -272,14 +312,22 @@ class NoiseSource {
     this.b3 = 0.8665 * this.b3 + white * 0.3104856;
     this.b4 = 0.55 * this.b4 + white * 0.5329522;
     this.b5 = -0.7616 * this.b5 - white * 0.016898;
-    const pink = this.b0 + this.b1 + this.b2 + this.b3 + this.b4 + this.b5 + this.b6 + white * 0.5362;
+    const pink =
+      this.b0 +
+      this.b1 +
+      this.b2 +
+      this.b3 +
+      this.b4 +
+      this.b5 +
+      this.b6 +
+      white * 0.5362;
     this.b6 = white * 0.115926;
     return pink * 0.1;
   }
 }
 
 // Leak below 20 Hz to prevent DC drift; normalize across sample rates.
-const brownDecay = Math.exp(-tau * 20 / sampleRate);
+const brownDecay = Math.exp((-tau * 20) / sampleRate);
 const brownDrive = 0.3 * Math.sqrt(1 - brownDecay ** 2);
 const halfCycle = { 'very-slow': 30, slow: 14, moderate: 7, fast: 3 };
 const controlFrames = Math.round(sampleRate / 50);
@@ -288,7 +336,11 @@ class Noise {
   constructor(color, settings) {
     this.center = new NoiseSource(color);
     this.side = new NoiseSource(color);
-    this.filter = 1 - Math.exp(-tau * ({ white: 3200, pink: 650, brown: 90 })[color] / sampleRate);
+    this.filter =
+      1 -
+      Math.exp(
+        (-tau * { white: 3200, pink: 650, brown: 90 }[color]) / sampleRate,
+      );
     this.low = this.pan = this.width = this.tone = 0;
     this.gain = 1;
     this.phase = Math.random();
@@ -303,7 +355,12 @@ class Noise {
     this.depth = mode === 'pure' ? 0 : depth / 100;
     this.period = halfCycle[speed] * sampleRate;
     this.frames = 0;
-    this.active = this.depth > 0 || this.gain !== 1 || this.width !== 0 || this.pan !== 0 || this.tone !== 0;
+    this.active =
+      this.depth > 0 ||
+      this.gain !== 1 ||
+      this.width !== 0 ||
+      this.pan !== 0 ||
+      this.tone !== 0;
   }
 
   // Randomize the duration and extent of each rise and fall independently.
@@ -323,19 +380,34 @@ class Noise {
       this.rising = !this.rising;
       this.vary();
     }
-    const swell = 0.5 - 0.5 * Math.cos(Math.PI * (this.rising ? this.phase : 1 - this.phase));
+    const swell =
+      0.5 -
+      0.5 * Math.cos(Math.PI * (this.rising ? this.phase : 1 - this.phase));
     const organic = this.mode === 'organic';
     const spatial = this.mode === 'drifting' || organic;
     const motion = spatial ? this.depth : 0;
     const width = this.space * motion;
-    const dip = this.mode === 'waves' ? 0.85 * (1 - swell * swell) :
-      this.mode === 'breathing' || organic ? 0.42 * (1 - swell) : 0;
-    const gain = (1 - this.depth * dip * this.extent) / Math.sqrt(1 + width * width);
-    const glide = this.depth ? Math.min(1, controlFrames * 5 / this.period) : 1;
-    this.gainStep = (gain - this.gain) * glide / controlFrames;
-    this.panStep = (this.balance * motion * 0.4 - this.pan) * (spatial ? glide : 1) / controlFrames;
-    this.widthStep = (width - this.width) * (spatial ? glide : 1) / controlFrames;
-    this.toneStep = (organic ? (this.warmth * this.depth * 0.4 - this.tone) * glide : -this.tone) / controlFrames;
+    const dip =
+      this.mode === 'waves'
+        ? 0.85 * (1 - swell * swell)
+        : this.mode === 'breathing' || organic
+          ? 0.42 * (1 - swell)
+          : 0;
+    const gain =
+      (1 - this.depth * dip * this.extent) / Math.sqrt(1 + width * width);
+    const glide = this.depth
+      ? Math.min(1, (controlFrames * 5) / this.period)
+      : 1;
+    this.gainStep = ((gain - this.gain) * glide) / controlFrames;
+    this.panStep =
+      ((this.balance * motion * 0.4 - this.pan) * (spatial ? glide : 1)) /
+      controlFrames;
+    this.widthStep =
+      ((width - this.width) * (spatial ? glide : 1)) / controlFrames;
+    this.toneStep =
+      (organic
+        ? (this.warmth * this.depth * 0.4 - this.tone) * glide
+        : -this.tone) / controlFrames;
     this.frames = controlFrames;
   }
 
@@ -361,7 +433,8 @@ class Noise {
     if (--this.frames === 0) {
       // Snap ramp endpoints to zero so unused filters can stop completely.
       if (!this.depth || this.mode !== 'organic') this.tone = 0;
-      if (!this.depth || (this.mode !== 'organic' && this.mode !== 'drifting')) this.pan = this.width = 0;
+      if (!this.depth || (this.mode !== 'organic' && this.mode !== 'drifting'))
+        this.pan = this.width = 0;
       if (!this.depth) {
         this.active = false;
         this.gain = 1;
@@ -389,7 +462,10 @@ class SoundMixer extends AudioWorkletProcessor {
     this.pad = new AmbientPad(options.processorOptions?.evolution ?? 'gentle');
     this.noise = {};
     for (const color of ['pink', 'white', 'brown']) {
-      this.noise[color] = new Noise(color, options.processorOptions?.noise?.[color]);
+      this.noise[color] = new Noise(
+        color,
+        options.processorOptions?.noise?.[color],
+      );
     }
     this.level = 0;
     this.elapsed = 0;
@@ -409,12 +485,19 @@ class SoundMixer extends AudioWorkletProcessor {
         return;
       }
       this.playing = data.playing;
+      if (this.playing) this.generation = data.generation;
+      if (data.immediate) {
+        this.level = 0;
+        return; // The main thread already completed this interrupted pause.
+      }
       if (!this.playing && !this.level) {
-        this.port.postMessage({ stopped: true });
+        this.port.postMessage({ stopped: true, generation: this.generation });
         return;
       }
       if (data.minutes !== undefined) {
-        this.remaining = data.minutes ? data.minutes * 60 * sampleRate : Infinity;
+        this.remaining = data.minutes
+          ? data.minutes * 60 * sampleRate
+          : Infinity;
         this.reportTime();
       }
     };
@@ -450,7 +533,8 @@ class SoundMixer extends AudioWorkletProcessor {
       const brownLevel = brown[i] ?? brown[0];
       const rainLevel = rain[i] ?? rain[0];
       const padLevel = pad[i] ?? pad[0];
-      let mix = 0, rightMix = 0;
+      let mix = 0,
+        rightMix = 0;
       if (pinkLevel) {
         this.noise.pink.sample();
         mix += this.noise.pink.left * pinkLevel;
@@ -480,25 +564,36 @@ class SoundMixer extends AudioWorkletProcessor {
       // Fade in over one second, fade out over the last ten, or pause in 80 ms.
       if (this.playing) {
         this.remaining--;
-        this.level = Math.min(1, this.level + 1 / sampleRate, this.remaining / (10 * sampleRate));
+        this.level = Math.min(
+          1,
+          this.level + 1 / sampleRate,
+          this.remaining / (10 * sampleRate),
+        );
       } else {
         this.level = Math.max(0, this.level - 1 / (0.08 * sampleRate));
       }
       samples[i] = this.limit(mix) * this.level;
-      right[i] = rightMix === mix ? samples[i] : this.limit(rightMix) * this.level;
+      right[i] =
+        rightMix === mix ? samples[i] : this.limit(rightMix) * this.level;
       if (!this.level) {
         this.playing = false;
         if (!this.remaining) {
           this.reportTime();
           this.elapsed = 0;
         }
-        this.port.postMessage({ stopped: true, finished: !this.remaining });
+        this.port.postMessage({
+          stopped: true,
+          finished: !this.remaining,
+          generation: this.generation,
+        });
         return true;
       }
     }
     // A timer selected mid-session can tick between elapsed-second boundaries.
-    if (Math.floor(this.elapsed / sampleRate) !== elapsedBefore ||
-        Math.ceil(this.remaining / sampleRate) !== remainingBefore) {
+    if (
+      Math.floor(this.elapsed / sampleRate) !== elapsedBefore ||
+      Math.ceil(this.remaining / sampleRate) !== remainingBefore
+    ) {
       this.reportTime();
     }
     return true;

@@ -786,7 +786,7 @@
     }
 
     function sameMotion(a = pure, b = pure) {
-      return a.mode === b.mode && a.depth === b.depth && a.speed === b.speed;
+      return a.mode === b.mode && (a.mode === 'pure' || (a.depth === b.depth && a.speed === b.speed));
     }
 
     function setMotion(color, settings = pure) {
@@ -1229,8 +1229,10 @@
       if (index !== -1 && !confirm(`Replace the saved preset "${next[index].name}" with this mix?`)) return;
       next[index === -1 ? next.length : index] = { name, mix: captureLayers() };
       if (storePresets(next, name, saveError)) {
-        if (sharedName) savePreferences();
-        clearSharedMix();
+        if (sharedName) {
+          clearSharedMix();
+          savePreferences();
+        }
         presetDialog.close();
       }
     });
@@ -1248,12 +1250,13 @@
 
     // Save committed changes, not every sample of a slider drag or timer tick.
     function savePreferences() {
+      // A shared mix is a preview until the listener saves or edits it.
       const settings = {
+        ...(sharedName ? readStorage(storageKey) : captureLayers()),
         volume: volume.valueAsNumber,
         view: landscape.checked ? 'landscape' : 'hourglass',
         timer: options.querySelector(':checked')?.value ?? 'custom',
         customMinutes,
-        ...captureLayers(),
       };
       try {
         localStorage.setItem(storageKey, JSON.stringify(settings));
@@ -1263,11 +1266,21 @@
       }
     }
 
+    let generation = 0;
+    let pausing = false;
+
     function syncMotion() {
       main.classList.toggle('running', playing && context.state === 'running');
+      // Interrupted contexts cannot render the fade or acknowledge a pause.
+      if (pausing && context.state !== 'running') {
+        mixer.port.postMessage({ playing: false, immediate: true });
+        context.suspend();
+        setPlaying(false);
+      }
     }
 
     function setPlaying(active) {
+      pausing = false;
       playing = active;
       toggle.classList.toggle('playing', active);
       syncMotion();
@@ -1277,7 +1290,7 @@
 
     function play() {
       if (pendingMinutes) showRemaining(duration);
-      mixer.port.postMessage({ playing: true, minutes: pendingMinutes });
+      mixer.port.postMessage({ playing: true, minutes: pendingMinutes, generation: ++generation });
       pendingMinutes = undefined;
     }
 
@@ -1297,7 +1310,11 @@
     }
 
     function audioFailed() {
-      context?.close();
+      generation++;
+      if (context) {
+        context.onstatechange = null;
+        context.close();
+      }
       context = mixer = gain = undefined;
       elapsed.textContent = formatTime(0);
       setPlaying(false);
@@ -1322,7 +1339,7 @@
             elapsed.textContent = formatTime(data.elapsed);
             if (duration && Number.isFinite(data.remaining)) showRemaining(data.remaining);
           }
-          if (data.stopped) {
+          if (data.stopped && data.generation === generation) {
             context.suspend();
             setPlaying(false);
             if (data.finished) pendingMinutes = duration / 60;
@@ -1358,7 +1375,9 @@
       error.textContent = '';
       if (playing) {
         playing = false;
-        mixer.port.postMessage({ playing: false });
+        pausing = true;
+        if (context.state === 'running') mixer.port.postMessage({ playing: false });
+        else syncMotion();
       } else {
         start().catch(audioFailed);
       }
