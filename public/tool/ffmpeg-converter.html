@@ -684,14 +684,12 @@
       if (audioMode === "aac") {
         const normalizedAudio = clampNumber(Number(audioBitrateEl.value) || 0, 64, 512);
         audioBitrateRounded = Math.round(normalizedAudio);
-        audioBitrateEl.value = String(audioBitrateRounded);
         audioSummary = `Audio AAC ${audioBitrateRounded} kbps`;
       }
 
       if (isCrfMode) {
         const defaultCrf = DEFAULT_CRF[videoCodecEl.value] ?? 23;
         const crfValue = clampCrf(Number(videoCrfEl.value) || defaultCrf);
-        videoCrfEl.value = String(crfValue);
         if (audioMode === "copy") {
           if (mediaInfo.averageKbps > 0) {
             audioSummary = `Audio copy (~${mediaInfo.averageKbps.toFixed(0)} kbps source)`;
@@ -710,7 +708,6 @@
 
       const videoBitrate = clampNumber(Number(videoBitrateEl.value) || 0, 200, 50000);
       const videoBitrateRounded = Math.round(videoBitrate);
-      videoBitrateEl.value = String(videoBitrateRounded);
 
       let audioBitrateForTotal = 0;
 
@@ -809,9 +806,6 @@
     });
 
     videoCrfEl.addEventListener("input", () => {
-      const defaultCrf = DEFAULT_CRF[videoCodecEl.value] ?? 23;
-      const sanitized = clampCrf(Number(videoCrfEl.value) || defaultCrf);
-      videoCrfEl.value = String(sanitized);
       userAdjustedCrf = true;
       updateEstimate();
     });
