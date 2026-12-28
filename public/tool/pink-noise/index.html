@@ -228,8 +228,8 @@
       border-radius: .75rem;
       font-size: 1rem;
     }
-    .library button, #cancel { color: var(--pink); background: #27222c; }
-    .library button:hover, #cancel:hover { background: #412934; }
+    .library button, .actions button:first-child { color: var(--pink); background: #27222c; }
+    .library button:hover, .actions button:first-child:hover { background: #412934; }
     .library :disabled { opacity: .6; cursor: default; }
     #delete-preset { flex: 0 0 2.75rem; padding: 0; }
     #delete-preset svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
@@ -245,7 +245,8 @@
     dialog::backdrop { background: #08060ab3; }
     dialog h2 { margin: 0; font-size: 1.4rem; }
     dialog label { display: block; margin: 1rem 0 .4rem; }
-    #preset-name { width: 100%; }
+    dialog input { width: 100%; }
+    #shared-mix:not(:empty) { margin-bottom: .75rem; overflow-wrap: anywhere; }
     .actions { justify-content: end; margin-top: 1rem; }
     .actions button { padding-inline: 1.25rem; }
     .preset-error { color: var(--pink); margin-bottom: .5rem; }
@@ -260,7 +261,7 @@
     #custom label { margin-right: auto; font-weight: 560; }
     #custom small { display: block; color: var(--muted); font-weight: 400; }
     #custom input { width: 6rem; }
-    #custom input, #preset-name, .library select {
+    #custom input, dialog input, .library select {
       min-width: 0;
       padding: .65rem;
       font: inherit;
@@ -436,6 +437,7 @@
         <select id="saved-presets" aria-label="My presets">
           <option value="" disabled selected>My presets</option>
         </select>
+        <button id="share-preset" type="button" aria-haspopup="dialog">Share</button>
         <button id="delete-preset" type="button" aria-label="Delete selected preset" disabled>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>
@@ -448,6 +450,7 @@
     </div>
     <p id="library-error" class="preset-error" role="alert"></p>
     <p id="import-status" role="status"></p>
+    <p id="shared-mix" role="status"></p>
     <div class="layers" role="group" aria-label="Sound layers">
       <div class="layer">
         <div class="sound">
@@ -517,6 +520,19 @@
     <p id="note">Plays until you pause it.</p>
   </main>
   <input id="preset-file" type="file" accept=".json,application/json" hidden>
+  <dialog id="share-dialog" aria-labelledby="share-title">
+    <form method="dialog">
+      <h2 id="share-title">Share preset</h2>
+      <p>The link includes the preset name and five sound layers, but not your master volume, timer or view.</p>
+      <label for="share-url">Preset link</label>
+      <input id="share-url" readonly autofocus>
+      <p id="copy-status" role="status"></p>
+      <div class="actions">
+        <button type="submit">Close</button>
+        <button type="button" id="copy-link">Copy link</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="preset-dialog" aria-labelledby="preset-title">
     <form id="preset-form">
       <h2 id="preset-title">Save preset</h2>
@@ -767,7 +783,7 @@
       deletePreset.disabled = !savedPresets.value;
     }
 
-    function applyMix(mix) {
+    function applyMix(mix, shared = false) {
       for (const { slider, enabled, update } of layers) {
         const layer = mix[slider.id];
         enabled.checked = layer?.enabled ?? false;
@@ -776,7 +792,10 @@
         update(0.4);
       }
       syncPresets();
-      savePreferences();
+      if (!shared) {
+        clearSharedMix();
+        savePreferences();
+      }
     }
 
     for (const button of presetButtons) {
@@ -786,7 +805,10 @@
       }
       button.addEventListener('click', () => applyMix(mix));
     }
-    document.querySelector('.layers').addEventListener('input', syncPresets);
+    document.querySelector('.layers').addEventListener('input', () => {
+      clearSharedMix();
+      syncPresets();
+    });
     savedPresets.addEventListener('change', () => {
       applyMix(library.find(entry => entry.name === savedPresets.value).mix);
     });
@@ -804,6 +826,75 @@
       renderPresets(selected);
       libraryError.textContent = '';
       return true;
+    }
+
+    const shareDialog = document.querySelector('#share-dialog');
+    const shareUrl = document.querySelector('#share-url');
+    const copyStatus = document.querySelector('#copy-status');
+    const sharedMix = document.querySelector('#shared-mix');
+    let sharedName = '';
+
+    // Version 1 keeps muted sliders in the link as m40, m0, etc.
+    document.querySelector('#share-preset').addEventListener('click', () => {
+      const active = document.querySelector('.presets [aria-pressed="true"]');
+      const name = sharedName || savedPresets.value || (active ? `${active.textContent.trim()} mix` : 'Shared mix');
+      const params = new URLSearchParams({ mix: '1', name });
+      for (const { slider, enabled } of layers) {
+        params.set(slider.id, (enabled.checked ? '' : 'm') + slider.value);
+      }
+      const url = new URL(location.href);
+      url.search = '';
+      url.hash = params.toString();
+      shareUrl.value = url.href;
+      copyStatus.textContent = '';
+      shareDialog.showModal();
+      shareUrl.select();
+      shareUrl.scrollLeft = 0;
+    });
+
+    document.querySelector('#copy-link').addEventListener('click', async () => {
+      if (navigator.clipboard) {
+        try {
+          await navigator.clipboard.writeText(shareUrl.value);
+          copyStatus.textContent = 'Link copied.';
+          return;
+        } catch (error) {
+          if (!(error instanceof DOMException)) throw error;
+        }
+      }
+      shareUrl.focus();
+      shareUrl.select();
+      copyStatus.textContent = 'Copy the selected link manually.';
+    });
+
+    // A stale link must not undo the listener's edits on the next reload.
+    function clearSharedMix() {
+      if (!location.hash.startsWith('#mix=')) return;
+      history.replaceState(history.state, '', location.href.split('#')[0]);
+      sharedName = '';
+      sharedMix.textContent = '';
+    }
+
+    function openSharedMix() {
+      sharedName = '';
+      sharedMix.textContent = '';
+      if (!location.hash.startsWith('#mix=')) return;
+      const params = new URLSearchParams(location.hash.slice(1));
+      const name = params.get('name');
+      const mix = {};
+      for (const { slider } of layers) {
+        const value = params.get(slider.id);
+        if (!/^m?(0|[1-9][0-9]?|100)$/.test(value)) break;
+        const muted = value.startsWith('m');
+        mix[slider.id] = { enabled: !muted, volume: Number(muted ? value.slice(1) : value) };
+      }
+      if (params.get('mix') !== '1' || params.size !== layers.length + 2 || !validPreset({ name, mix })) {
+        sharedMix.textContent = 'Invalid preset link. Your mix has not changed.';
+        return;
+      }
+      sharedName = name;
+      applyMix(mix, true);
+      sharedMix.textContent = `Shared preset: ${name}. Choose Save preset to keep it.`;
     }
 
     exportPresets.addEventListener('click', () => {
@@ -887,7 +978,7 @@
     });
 
     savePreset.addEventListener('click', () => {
-      presetName.value = '';
+      presetName.value = sharedName;
       saveError.textContent = '';
       presetDialog.showModal();
     });
@@ -905,7 +996,11 @@
       const index = next.findIndex(entry => entry.name.toLowerCase() === key);
       if (index !== -1 && !confirm(`Replace the saved preset "${next[index].name}" with this mix?`)) return;
       next[index === -1 ? next.length : index] = { name, mix: captureLayers() };
-      if (storePresets(next, name, saveError)) presetDialog.close();
+      if (storePresets(next, name, saveError)) {
+        if (sharedName) savePreferences();
+        clearSharedMix();
+        presetDialog.close();
+      }
     });
     deletePreset.addEventListener('click', () => {
       const name = savedPresets.value;
@@ -916,6 +1011,8 @@
       }
     });
     renderPresets();
+    openSharedMix();
+    window.addEventListener('hashchange', openSharedMix);
 
     // Save committed changes, not every sample of a slider drag or timer tick.
     function savePreferences() {
