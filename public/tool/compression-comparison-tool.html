@@ -833,7 +833,7 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
                             <div class="action-buttons">
                                 <button class="action-btn" onclick="copyOutput('lz4-compress')">📋 Copy</button>
                                 <button class="action-btn" onclick="downloadOutput('lz4-compress', 'base64')">💾 Download Base64 (.txt)</button>
-                                <button class="action-btn" onclick="downloadOutput('lz4-compress', 'raw')">💾 Download Raw (.lz4)</button>
+                                <button class="action-btn" onclick="downloadOutput('lz4-compress', 'raw')">Download raw block (.lz4block)</button>
                             </div>
                         </div>
                     </div>
@@ -879,9 +879,9 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
 
                     <div class="button-group">
                         <button class="btn-binary" type="button" onclick="triggerBinaryDecompressFileDialog()">
-                            <span>📦</span> Load Binary (.zst/.lz4)
+                            Load Binary (.zst/.lz4block)
                         </button>
-                        <input type="file" id="decompressBinaryFileInput" class="hidden-input" accept=".zst,.zstd,.lz4,.lz4hc,.bin,application/octet-stream" onchange="handleBinaryDecompressFileChange(event)">
+                        <input type="file" id="decompressBinaryFileInput" class="hidden-input" accept=".zst,.zstd,.lz4block,.lz4,.lz4hc,.bin,application/octet-stream" onchange="handleBinaryDecompressFileChange(event)">
                     </div>
                     <div class="file-info" id="decompressBinaryFileInfo">No binary file selected</div>
                     
@@ -984,8 +984,7 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
         // Store compressed data for potential re-use
         let compressedDataStore = {
             zstd: null,
-            lz4: null,
-            originalSize: 0
+            lz4: null
         };
 
         const algorithmMetrics = {
@@ -1512,13 +1511,9 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
                     inputEl.value = text;
                 }
 
-                scheduleCompressChecksumUpdate(buffer);
                 const infoEl = document.getElementById('decompressFileInfo');
                 if (infoEl) {
                     infoEl.textContent = describeFile(file.name, text.length, file.type || 'text/plain');
-                if (inputState.mode === 'generic') {
-                    scheduleCompressChecksumUpdate(null);
-                }
                 }
                 decompressInputState.base64FileName = file.name;
                 decompressInputState.base64MimeType = file.type || 'text/plain';
@@ -1851,7 +1846,6 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
             }
 
             try {
-                compressedDataStore.originalSize = originalSize;
 
                 const previousZstd = algorithmMetrics.zstd;
                 const previousLz4 = algorithmMetrics.lz4;
@@ -1909,7 +1903,8 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
                     const lz4Start = performance.now();
                     const lz4Compressed = lz4.encodeBlock(inputBuffer, 0);
                     const lz4Time = performance.now() - lz4Start;
-                    compressedDataStore.lz4 = lz4Compressed;
+                    // The codec reuses its WASM memory for the next operation.
+                    compressedDataStore.lz4 = lz4Compressed.slice();
 
                     const lz4Size = lz4Compressed.byteLength;
                     const lz4Base64 = arrayBufferToBase64(lz4Compressed);
@@ -2046,6 +2041,37 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
             runCompression({ lz4: true });
         };
 
+        // Raw LZ4 blocks have no size header. Count literals and matches before
+        // allocating the WASM output, including for files from a previous visit.
+        function lz4BlockSize(bytes) {
+            let pos = 0, size = 0;
+            function length(n) {
+                if (n !== 15) return n;
+                let extra;
+                do {
+                    if (pos >= bytes.length) throw new Error('Truncated LZ4 length.');
+                    extra = bytes[pos++];
+                    n += extra;
+                } while (extra === 255);
+                return n;
+            }
+            while (pos < bytes.length) {
+                const token = bytes[pos++];
+                const literals = length(token >> 4);
+                pos += literals;
+                size += literals;
+                if (pos === bytes.length) break;
+                if (pos + 2 > bytes.length) throw new Error('Truncated LZ4 block.');
+                const offset = bytes[pos] | (bytes[pos + 1] << 8);
+                if (!offset || offset > size) throw new Error('Expected a raw LZ4 block, not a framed file.');
+                pos += 2;
+                size += 4 + length(token & 15);
+                if (pos === bytes.length) throw new Error('Missing final LZ4 literals.');
+            }
+            if (size > 512 * 1024 * 1024) throw new Error('LZ4 output exceeds 512 MiB.');
+            return size;
+        }
+
         window.decompressData = function(algorithm) {
             const inputEl = document.getElementById('decompressInput');
             const inputText = inputEl ? inputEl.value.trim() : '';
@@ -2095,20 +2121,9 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
                     document.getElementById('decompress-algo-title').textContent = '🗜️ ZSTD Decompression Result';
                 } else {
                     const start = performance.now();
-                    let originalSize = compressedDataStore.originalSize || 10000;
-                    try {
-                        decompressedBuffer = lz4.decodeBlock(compressedBytes, 0, originalSize);
-                    } catch (e) {
-                        for (let size of [50000, 100000, 500000, 1000000]) {
-                            try {
-                                decompressedBuffer = lz4.decodeBlock(compressedBytes, 0, size);
-                                break;
-                            } catch (err) {
-                                continue;
-                            }
-                        }
-                        if (!decompressedBuffer) throw new Error('Could not determine decompressed size. Try compressing with LZ4 first.');
-                    }
+                    const size = lz4BlockSize(compressedBytes);
+                    decompressedBuffer = lz4.decodeBlock(compressedBytes, 0, size);
+                    if (decompressedBuffer?.length !== size) throw new Error('Invalid LZ4 block.');
                     decompressTime = performance.now() - start;
                     document.getElementById('decompress-algo-title').textContent = '⚡ LZ4 Decompression Result';
                 }
@@ -2252,7 +2267,6 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
             resetGenericSelection();
 
             ['zstd', 'lz4'].forEach(resetAlgorithmPanel);
-            compressedDataStore.originalSize = 0;
 
             const statusEl = document.getElementById('compressStatus');
             if (statusEl) {
@@ -2384,7 +2398,7 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
                     compressedBytes.byteOffset + compressedBytes.byteLength
                 );
 
-                const extension = algorithm === 'zstd' ? 'zst' : algorithm === 'lz4' ? 'lz4' : 'bin';
+                const extension = algorithm === 'zstd' ? 'zst' : algorithm === 'lz4' ? 'lz4block' : 'bin';
                 const blob = new Blob([buffer], { type: 'application/octet-stream' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');

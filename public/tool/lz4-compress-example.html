@@ -94,7 +94,7 @@
     </div>
 
     <!-- Load the LZ4 WASM wrapper -->
-    <script src="lz4-block-codec-wasm.js"></script>
+    <script src="./lib/lz4-block-codec-wasm.js"></script>
     
     <script>
         let lz4 = new LZ4BlockWASM();
@@ -109,7 +109,7 @@
                 document.getElementById('compressBtn').disabled = false;
             } catch (error) {
                 document.getElementById('error').textContent = 
-                    'Failed to initialize LZ4 WASM. Make sure lz4-block-codec.wasm is in the same directory.';
+                    'Failed to initialize LZ4 WASM. Check that ./lib/lz4-block-codec.wasm is available.';
                 document.getElementById('compressBtn').disabled = true;
                 console.error('LZ4 initialization error:', error);
             }
@@ -142,7 +142,7 @@
                     return;
                 }
 
-                compressedData = compressed;
+                compressedData = compressed.slice();
 
                 // Convert to base64
                 const base64 = uint8ArrayToBase64(compressed);
