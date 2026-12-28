@@ -120,6 +120,10 @@
       cursor: not-allowed;
     }
 
+    [hidden] {
+      display: none !important;
+    }
+
     .field--inline {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -362,7 +366,7 @@
 <body>
   <main class="container">
   <h1>FFmpeg.wasm Browser Transcoder</h1>
-  <p>Convert a video under 2&nbsp;GB to H.264 MP4 in your browser with FFmpeg 9.0.2 (ffmpeg.wasm 0.13.0).</p>
+  <p>Convert a video under 2&nbsp;GB to MP4 with FFmpeg 9.0.2 (ffmpeg.wasm 0.13.0). H.265 requires an isolated tab. AV1 uses your browser's WebCodecs encoder.</p>
 
     <!-- Submit normalizes numeric fields, including collapsed advanced options. -->
     <form id="transcode-form" autocomplete="off" novalidate>
@@ -378,7 +382,8 @@
               <span class="field-label">Codec</span>
               <select id="videoCodec">
                 <option value="libx264" selected>H.264 (libx264)</option>
-                <option value="libx265" disabled>H.265 (libx265)</option>
+                <option value="libx265" disabled>H.265 (isolation unavailable)</option>
+                <option value="av1" disabled>AV1 (browser unavailable)</option>
               </select>
             </label>
             <label>
@@ -490,7 +495,8 @@
     };
 
     const ffmpeg = new FFmpeg();
-    const coreBaseURL = new URL("./lib/ffmpeg/core@0.13.0/", import.meta.url);
+    const threaded = window.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined";
+    const coreBaseURL = new URL(`./lib/ffmpeg/${threaded ? "core-mt" : "core"}@0.13.0/`, import.meta.url);
 
     const formEl = document.getElementById("transcode-form");
     const fileInputEl = document.getElementById("fileInput");
@@ -518,7 +524,46 @@
     const twoPassFieldEl = document.getElementById("twoPassField");
     const twoPassEl = document.getElementById("twoPass");
 
-    let isLoadingCore = false;
+    // Scope the worker to this document, not the other tools or the site PWA.
+    const enableCodecs = async () => {
+      const hevc = videoCodecEl.querySelector('[value="libx265"]');
+      if (threaded) {
+        hevc.disabled = false;
+        hevc.textContent = "H.265 (libx265)";
+      } else if ("serviceWorker" in navigator) {
+        const worker = new URL("./ffmpeg-isolation.js", import.meta.url);
+        if (navigator.serviceWorker.controller?.scriptURL !== worker.href) {
+          // Never interrupt a user who already picked a file.
+          navigator.serviceWorker.addEventListener("controllerchange", () => {
+            if (navigator.serviceWorker.controller?.scriptURL === worker.href && !fileInputEl.files.length) {
+              location.reload();
+            }
+          }, { once: true });
+          // Dedicated workers are controlled by their own URL, including x265's pthreads.
+          const assets = await navigator.serviceWorker.register(worker, { scope: "./lib/ffmpeg/" });
+          if (!assets.active && assets.installing) {
+            const installing = assets.installing;
+            await new Promise((resolve, reject) => {
+              installing.onstatechange = () => {
+                if (installing.state === "activated") resolve();
+                if (installing.state === "redundant") reject(new Error("FFmpeg worker isolation failed"));
+              };
+            });
+          }
+          await navigator.serviceWorker.register(worker, { scope: location.pathname });
+        }
+      }
+
+      if (window.VideoEncoder && window.VideoDecoder) {
+        const config = { codec: "av01.0.08M.08", width: 640, height: 480, bitrate: 1000000, framerate: 30 };
+        if ((await VideoEncoder.isConfigSupported(config)).supported) {
+          const av1 = videoCodecEl.querySelector('[value="av1"]');
+          av1.disabled = false;
+          av1.textContent = "AV1 (WebCodecs)";
+        }
+      }
+    };
+    enableCodecs().catch(console.warn);
     let isTranscoding = false;
     let currentDownloadURL = null;
     let mediaInfo = { duration: 0, averageKbps: 0 };
@@ -602,7 +647,15 @@
       }
     };
 
-    const syncProfileVisibility = () => {
+    const syncCodecControls = () => {
+      const av1 = videoCodecEl.value === "av1";
+      videoPresetEl.disabled = av1;
+      videoPresetEl.parentElement.hidden = av1;
+      advancedToggleEl.hidden = av1;
+      if (av1) {
+        collapseAdvancedPanel();
+        rateControlModeEl.value = "bitrate";
+      }
       const isX264 = videoCodecEl.value === "libx264";
       videoProfileRow.style.display = isX264 ? "block" : "none";
       videoProfileEl.disabled = !isX264;
@@ -644,8 +697,9 @@
         applyCrfDefaultIfNeeded();
         twoPassEl.checked = false;
       }
-      twoPassEl.disabled = isCrfMode;
-      twoPassFieldEl.hidden = isCrfMode;
+      // x265 uses its own stats files; the existing pass log workflow is x264-only.
+      twoPassEl.disabled = isCrfMode || videoCodecEl.value !== "libx264";
+      twoPassFieldEl.hidden = twoPassEl.disabled;
       updateEstimate();
     };
 
@@ -667,7 +721,7 @@
       if (videoCodec === "libx264") {
         args.push("-profile:v", profile);
       } else if (videoCodec === "libx265") {
-        args.push("-tag:v", "hvc1");
+        args.push("-tag:v", "hvc1", "-x265-params", "pools=none:frame-threads=1");
       }
 
       return args;
@@ -728,19 +782,14 @@
     };
 
     const ensureCoreLoaded = async () => {
-      if (ffmpeg.loaded || isLoadingCore) {
-        while (isLoadingCore) {
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        return;
-      }
+      if (ffmpeg.loaded) return;
 
       try {
-        isLoadingCore = true;
         setStatus("Loading FFmpeg core (this happens once)…");
         await ffmpeg.load({
           coreURL: new URL("ffmpeg-core.js", coreBaseURL).href,
-          wasmURL: new URL("ffmpeg-core.wasm", coreBaseURL).href
+          wasmURL: new URL("ffmpeg-core.wasm", coreBaseURL).href,
+          threads: threaded ? 2 : undefined
         });
         setStatus("FFmpeg core loaded. Ready when you are.");
       } catch (error) {
@@ -748,8 +797,6 @@
         setStatus("Failed to load FFmpeg core. See logs for details.");
         appendLog(`load error: ${error}`);
         throw error;
-      } finally {
-        isLoadingCore = false;
       }
     };
 
@@ -757,13 +804,38 @@
       appendLog(message);
     });
 
-    ffmpeg.on("progress", ({ progress }) => {
+    const showProgress = (progress) => {
       if (typeof progress === "number") {
         const percent = Math.min(100, Math.round(progress * 100));
         progressContainerEl.setAttribute("aria-valuenow", String(percent));
         progressBarEl.style.width = `${percent}%`;
       }
-    });
+    };
+    ffmpeg.on("progress", ({ progress }) => showProgress(progress));
+
+    // FFmpeg's bundled dav1d only decodes AV1. Encode video with WebCodecs,
+    // then use FFmpeg for the same audio and MP4 options as the other codecs.
+    const encodeAv1 = async (file, bitrate) => {
+      const { Input, BlobSource, ALL_FORMATS, Output, Mp4OutputFormat, BufferTarget, Conversion } =
+        await import("./lib/mediabunny@1.66.8/mediabunny.min.mjs");
+      const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+      try {
+        const target = new BufferTarget();
+        const conversion = await Conversion.init({
+          input,
+          output: new Output({ format: new Mp4OutputFormat(), target }),
+          tracks: "primary",
+          video: { codec: "av1", bitrate: bitrate * 1000, forceTranscode: true },
+          audio: { discard: true }
+        });
+        if (!conversion.isValid) throw new Error("This browser cannot convert this video to AV1. Try H.264.");
+        conversion.onProgress = showProgress;
+        await conversion.execute();
+        return new Uint8Array(target.buffer);
+      } finally {
+        input.dispose();
+      }
+    };
 
     fileInputEl.addEventListener("change", async () => {
       const file = fileInputEl.files && fileInputEl.files[0];
@@ -811,10 +883,7 @@
     });
 
     videoCodecEl.addEventListener("change", () => {
-      syncProfileVisibility();
-      if (rateControlModeEl.value === "crf") {
-        applyCrfDefaultIfNeeded();
-      }
+      syncCodecControls();
       syncRateControlUI();
     });
 
@@ -828,7 +897,7 @@
 
     audioBitrateEl.addEventListener("input", updateEstimate);
 
-    syncProfileVisibility();
+    syncCodecControls();
     syncAudioControls();
     applyCrfDefaultIfNeeded();
     syncRateControlUI();
@@ -869,7 +938,7 @@
         const rateControlMode = rateControlModeEl.value;
         const isCrfMode = rateControlMode === "crf";
         const profile = videoProfileEl.value;
-        const codecLabel = videoCodec === "libx265" ? "H.265/HEVC" : "H.264/AVC";
+        const codecLabel = videoCodecEl.selectedOptions[0].textContent;
 
         let videoBitrateKbps = null;
         let videoCrfValue = null;
@@ -891,7 +960,7 @@
           audioBitrateKbps = Math.round(normalizedAudio);
           audioBitrateEl.value = String(audioBitrateKbps);
         }
-        const enableTwoPass = !isCrfMode && twoPassEl.checked;
+        const enableTwoPass = !twoPassEl.disabled && twoPassEl.checked;
         const rateSummary = isCrfMode ? `CRF ${videoCrfValue}` : `${videoBitrateKbps} kbps`;
         const audioSummary = audioMode === "copy" ? "copying source audio" : `${audioBitrateKbps} kbps AAC`;
 
@@ -900,22 +969,28 @@
         setStatus("Preparing FFmpeg core…");
 
         await ensureCoreLoaded();
+        if (videoCodec === "av1") {
+          setStatus(`Encoding AV1 at ${rateSummary} with WebCodecs…`);
+          await ffmpeg.writeFile("av1.mp4", await encodeAv1(file, videoBitrateKbps));
+        }
 
-        setStatus("Uploading file to FFmpeg virtual filesystem…");
+        setStatus("Copying input to FFmpeg…");
         const data = await fetchFile(file);
         const inputExtension = file.name.includes(".") ? file.name.substring(file.name.lastIndexOf(".")) : "";
         inputName = `input${inputExtension}`;
 
         await ffmpeg.writeFile(inputName, data);
 
-        const videoArgs = buildVideoArgs({
-          videoCodec,
-          preset,
-          isCrfMode,
-          videoBitrateKbps,
-          videoCrf: videoCrfValue,
-          profile
-        });
+        const videoArgs = videoCodec === "av1"
+          ? ["-i", "av1.mp4", "-map", "1:v:0", "-map", "0:a:0?", "-c:v", "copy"]
+          : buildVideoArgs({
+              videoCodec,
+              preset,
+              isCrfMode,
+              videoBitrateKbps,
+              videoCrf: videoCrfValue,
+              profile
+            });
 
         const finalArgs = [
           "-y",
@@ -1007,6 +1082,7 @@
         await deleteIfExists(
           inputName,
           outputName,
+          "av1.mp4",
           passOutputName,
           `${passLogPrefix}-0.log`,
           `${passLogPrefix}-0.log.mbtree`,
