@@ -972,6 +972,7 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
 
     <!-- Load LZ4 WASM wrapper -->
     <script src="./lib/lz4-block-codec-wasm.js"></script>
+    <script src="./lz4-block.js"></script>
     
     <script type="module">
         // Import ZSTD from custom bundle
@@ -1901,10 +1902,9 @@ Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium dolor
 
                 if (runLz4) {
                     const lz4Start = performance.now();
-                    const lz4Compressed = lz4.encodeBlock(inputBuffer, 0);
+                    const lz4Compressed = encodeLz4Block(lz4, inputBuffer);
                     const lz4Time = performance.now() - lz4Start;
-                    // The codec reuses its WASM memory for the next operation.
-                    compressedDataStore.lz4 = lz4Compressed.slice();
+                    compressedDataStore.lz4 = lz4Compressed;
 
                     const lz4Size = lz4Compressed.byteLength;
                     const lz4Base64 = arrayBufferToBase64(lz4Compressed);

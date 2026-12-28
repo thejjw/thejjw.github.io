@@ -95,6 +95,7 @@
 
     <!-- Load the LZ4 WASM wrapper -->
     <script src="./lib/lz4-block-codec-wasm.js"></script>
+    <script src="./lz4-block.js"></script>
     
     <script>
         let lz4 = new LZ4BlockWASM();
@@ -134,15 +135,8 @@
                 const inputBytes = encoder.encode(inputText);
                 originalSize = inputBytes.length;
 
-                // Compress using LZ4 (outputOffset = 0 means no header offset)
-                const compressed = lz4.encodeBlock(inputBytes, 0);
-                
-                if (!compressed) {
-                    errorDiv.textContent = 'Compression failed.';
-                    return;
-                }
-
-                compressedData = compressed.slice();
+                const compressed = encodeLz4Block(lz4, inputBytes);
+                compressedData = compressed;
 
                 // Convert to base64
                 const base64 = uint8ArrayToBase64(compressed);
