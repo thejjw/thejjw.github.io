@@ -160,6 +160,8 @@
             margin-bottom: 16px;
         }
 
+        .hidden { display: none !important; }
+
         .hidden-input {
             display: none;
         }
@@ -770,8 +772,8 @@
                 renderFileInfo();
             } catch (error) {
                 console.error('Image decode failed:', error);
-                showStatus('Could not decode image. Try a different file.', 'error');
                 clearInput();
+                showStatus('Could not decode image. Try a different file.', 'error');
                 return;
             }
 
@@ -877,23 +879,14 @@
 
         function buildDimensionPlan(settings) {
             const originalMax = Math.max(state.originalWidth, state.originalHeight);
-            const boundedMin = Math.min(settings.minDimension, originalMax);
-            const startDim = Math.min(Math.max(settings.initialDimension, boundedMin), originalMax);
-            const plan = new Set();
-            plan.add(originalMax);
-            plan.add(startDim);
-
-            let dim = startDim;
-            while (dim > boundedMin) {
-                dim = Math.floor(dim * 0.9);
-                if (dim >= boundedMin) {
-                    plan.add(dim);
-                }
+            // The requested maximum wins if the minimum is higher.
+            const start = Math.min(settings.initialDimension, originalMax);
+            const minimum = Math.min(settings.minDimension, start);
+            const plan = [start];
+            while (plan.at(-1) > minimum) {
+                plan.push(Math.max(minimum, Math.floor(plan.at(-1) * 0.9)));
             }
-            plan.add(boundedMin);
-
-            const sorted = Array.from(plan).filter((value) => value > 0).sort((a, b) => b - a);
-            return sorted;
+            return plan;
         }
 
         function getOrCreatePixelsForDimension(maxDimension) {
@@ -962,9 +955,6 @@
             canvas.width = width;
             canvas.height = height;
             const ctx = canvas.getContext('2d', { willReadFrequently: true });
-            ctx.clearRect(0, 0, width, height);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, width, height);
             if (!entry.imageData) {
                 const pixels = entry.pixels instanceof Uint8ClampedArray
                     ? entry.pixels
@@ -972,6 +962,11 @@
                 entry.imageData = new ImageData(pixels, width, height);
             }
             ctx.putImageData(entry.imageData, 0, 0);
+            // putImageData replaces pixels, so composite the white matte afterward.
+            ctx.globalCompositeOperation = 'destination-over';
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, width, height);
+            ctx.globalCompositeOperation = 'source-over';
             return canvas;
         }
 
@@ -1041,6 +1036,8 @@
                         attempts += 1;
                         let encoded;
                         try {
+                            // Unlike canvas.toBlob, the WASM encoder runs synchronously.
+                            if (!preparedCanvas) await new Promise(resolve => setTimeout(resolve, 0));
                             encoded = await encodePixels(dimensionEntry, mid, preparedCanvas);
                         } catch (error) {
                             console.error('Encoding attempt failed:', error);

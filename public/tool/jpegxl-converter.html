@@ -55,53 +55,7 @@
             margin-bottom: 26px;
         }
 
-        .mode-selector {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            margin-bottom: 28px;
-        }
-
-        .mode-option {
-            position: relative;
-            border: 2px solid #c7d2fe;
-            border-radius: 14px;
-            padding: 18px 20px;
-            flex: 1 1 280px;
-            cursor: pointer;
-            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-            background: linear-gradient(180deg, rgba(255,255,255,0.9) 0%, rgba(238,242,255,0.9) 100%);
-        }
-
-        .mode-option:hover {
-            transform: translateY(-2px);
-            border-color: #818cf8;
-            box-shadow: 0 12px 20px rgba(99, 102, 241, 0.12);
-        }
-
-        .mode-option.active {
-            border-color: #4c51bf;
-            box-shadow: 0 16px 26px rgba(79, 70, 229, 0.18);
-        }
-
-        .mode-option input {
-            position: absolute;
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        .mode-title {
-            font-size: 17px;
-            font-weight: 700;
-            color: #312e81;
-            margin-bottom: 6px;
-        }
-
-        .mode-description {
-            font-size: 13px;
-            color: #4b5563;
-            line-height: 1.45;
-        }
+        .hidden { display: none !important; }
 
         .input-card {
             border: 1px dashed #c7d2fe;
@@ -268,7 +222,6 @@
             border-radius: 14px;
             background: rgba(99, 102, 241, 0.08);
             border: 1px solid rgba(99, 102, 241, 0.18);
-            display: none;
         }
 
         .quality-header {
@@ -415,20 +368,7 @@
 <body>
     <div class="container">
         <h1><span>🧪</span> JPEG XL Converter</h1>
-        <p class="subtitle">Convert existing images to efficient JPEG XL format directly in your browser. All processing stays on-device.</p>
-
-        <div class="mode-selector" id="modeSelector">
-            <label class="mode-option active" data-mode="transcode">
-                <input type="radio" name="mode" value="transcode" checked>
-                <div class="mode-title">JPEG Transcoding (Lossless)</div>
-                <div class="mode-description">Perfect for existing JPEG files. Converts to JPEG XL without quality loss while often shrinking file size.</div>
-            </label>
-            <label class="mode-option" data-mode="encode">
-                <input type="radio" name="mode" value="encode">
-                <div class="mode-title">Image Encoding (Adjustable Quality)</div>
-                <div class="mode-description">Encode any bitmap image (PNG, WebP, JPEG, etc.) into JPEG XL with configurable quality from 0 to 100.</div>
-            </label>
-        </div>
+        <p class="subtitle">Encode images as JPEG XL in your browser. This re-encodes decoded pixels and can lose detail and metadata. Keep the original file.</p>
 
         <div class="input-card" id="dropZone">
             <div class="input-header">
@@ -523,7 +463,6 @@
         };
 
         const state = {
-            mode: 'transcode',
             quality: 75,
             file: null,
             originalBytes: null,
@@ -546,7 +485,6 @@
         const inputPlaceholder = document.getElementById('inputPlaceholder');
         const outputPreview = document.getElementById('outputPreview');
         const outputPlaceholder = document.getElementById('outputPlaceholder');
-        const qualityControl = document.getElementById('qualityControl');
         const qualitySlider = document.getElementById('qualitySlider');
         const qualityValue = document.getElementById('qualityValue');
         const convertBtn = document.getElementById('convertBtn');
@@ -634,29 +572,10 @@
             showStatus('Input cleared.', 'info');
         }
 
-        function updateModeUI(mode) {
-            state.mode = mode;
-            document.querySelectorAll('.mode-option').forEach((option) => {
-                const active = option.dataset.mode === mode;
-                option.classList.toggle('active', active);
-            });
-            qualityControl.style.display = mode === 'encode' ? 'block' : 'none';
-            resetOutput();
-            updateConvertAvailability();
-            if (mode === 'transcode' && state.file && state.file.type !== 'image/jpeg') {
-                showStatus('Lossless transcoding requires a JPEG source. Use Image Encoding mode for other formats.', 'info');
-            } else {
-                showStatus('Ready. Load an image to get started.', 'info');
-            }
-        }
-
         function updateConvertAvailability() {
             const hasBytes = state.originalBytes && state.originalBytes.length;
             const moduleReady = Boolean(state.module);
-            let enabled = hasBytes && moduleReady && state.rgbaPixels && state.width > 0 && state.height > 0;
-            if (state.mode === 'transcode') {
-                enabled = enabled && state.file?.type === 'image/jpeg';
-            }
+            const enabled = hasBytes && moduleReady && state.rgbaPixels && state.width > 0 && state.height > 0;
             convertBtn.disabled = !enabled;
         }
 
@@ -753,11 +672,6 @@
                 }
             }
 
-            if (state.mode === 'transcode' && state.file.type !== 'image/jpeg') {
-                showStatus('Lossless transcoding requires a JPEG source. Switch to Image Encoding mode for other formats.', 'error');
-                return;
-            }
-
             if (!state.rgbaPixels || !state.width || !state.height) {
                 showStatus('Image pixels unavailable. Reload the image and try again.', 'error');
                 return;
@@ -769,9 +683,7 @@
 
             try {
                 const start = performance.now();
-                const options = state.mode === 'transcode'
-                    ? buildOptions({ lossless: true, quality: state.quality })
-                    : buildOptions({ lossless: false, quality: state.quality });
+                const options = buildOptions({ quality: state.quality });
 
                 const encoded = state.module.encode(state.rgbaPixels, state.width, state.height, options);
 
@@ -802,7 +714,7 @@
                 originalSizeEl.textContent = formatBytes(originalBytes);
                 originalDetailsEl.textContent = describeFile(state.file, originalBytes);
                 convertedSizeEl.textContent = formatBytes(convertedBytes);
-                convertedDetailsEl.textContent = `Mode: ${state.mode === 'transcode' ? 'Lossless JPEG transcode' : `Quality ${state.quality}`}`;
+                convertedDetailsEl.textContent = `Quality ${options.quality}`;
                 sizeDeltaEl.textContent = `${difference >= 0 ? '+' : ''}${formatBytes(Math.abs(difference))}`;
                 sizePercentEl.textContent = `${percent >= 0 ? '+' : ''}${percent.toFixed(2)}% change`;
 
@@ -917,14 +829,6 @@
             qualityValue.textContent = value.toString();
         });
 
-        document.querySelectorAll('input[name="mode"]').forEach((input) => {
-            input.addEventListener('change', (event) => {
-                const mode = event.target.value;
-                updateModeUI(mode);
-            });
-        });
-
-        updateModeUI(state.mode);
         showStatus('Initializing encoder…', 'info');
         encoderPromise.then(() => {
             updateConvertAvailability();
