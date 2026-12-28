@@ -58,31 +58,40 @@ const GitProfile = ({ config }: { config: Config }) => {
     return () => window.removeEventListener('popstate', syncAgent);
   }, []);
 
-  // React to toggle state changes
   useEffect(() => {
-    if (agentLoaded) {
-      // Create script tag to auto-initialize the demo agent
-      const script = document.createElement('script');
-      script.id = 'page-agent-script';
-      // Use timestamp cache-busting to force browser to re-execute IIFE on subsequent toggles
-      script.src = `https://cdn.jsdelivr.net/npm/page-agent@latest/dist/iife/page-agent.demo.js?lang=en-US&t=${Date.now()}`;
-      script.crossOrigin = 'anonymous';
-      script.async = true;
-      const dispose = () => {
-        const win = window as Window & { pageAgent?: { dispose?: () => void } };
-        win.pageAgent?.dispose?.();
-        delete win.pageAgent;
-      };
-      // Removing a script doesn't cancel an in-flight download.
-      script.onload = () => {
-        if (!document.getElementById(script.id)) dispose();
-      };
-      document.body.appendChild(script);
-      return () => {
+    if (!agentLoaded) return;
+
+    // Removing a script doesn't cancel its download. Reuse an in-flight
+    // request across rapid toggles rather than starting a second agent.
+    const pending =
+      document.querySelector<HTMLScriptElement>('#page-agent-script');
+    const script = pending ?? document.createElement('script');
+    const dispose = () => {
+      const win = window as Window & { pageAgent?: { dispose?: () => void } };
+      win.pageAgent?.dispose?.();
+      delete win.pageAgent;
+    };
+    // The demo creates its instance on the next task, after the load event.
+    // Keep the script discoverable until then, even across off/on toggles.
+    script.dataset.enabled = 'true';
+    script.onload = () => {
+      window.setTimeout(() => {
         script.remove();
-        dispose();
-      };
+        if (script.dataset.enabled === 'false') dispose();
+      }, 0);
+    };
+    script.onerror = () => script.remove();
+    if (!pending) {
+      script.id = 'page-agent-script';
+      script.src =
+        'https://cdn.jsdelivr.net/npm/page-agent@latest/dist/iife/page-agent.demo.js?lang=en-US';
+      script.crossOrigin = 'anonymous';
+      document.body.appendChild(script);
     }
+    return () => {
+      script.dataset.enabled = 'false';
+      if (!script.isConnected) dispose();
+    };
   }, [agentLoaded]);
 
   const handleToggleAgent = () => {
