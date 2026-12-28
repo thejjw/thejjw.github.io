@@ -1,38 +1,93 @@
 const tau = 2 * Math.PI;
 
+// Wash range, nearby drops per second, brightness and stereo spread.
+const weather = {
+  drizzle: { low: 0.28, high: 0.56, drops: 7, cutoff: 4900, width: 0.65 },
+  steady: { low: 0.65, high: 1, drops: 18, cutoff: 3800, width: 0 },
+  showers: { low: 0.38, high: 1.18, drops: 30, cutoff: 3600, width: 0.8 },
+  downpour: { low: 1, high: 1.4, drops: 65, cutoff: 2700, width: 0.55 },
+};
+
 class Rain {
-  // Two low-pass filters isolate the soft, broadband wash of distant rain.
-  constructor() {
-    this.fast = 1 - Math.exp(-tau * 3800 / sampleRate);
+  constructor(style) {
     this.slow = 1 - Math.exp(-tau * 320 / sampleRate);
-    this.high = this.low = 0;
-    this.wash = 0.8;
-    this.frames = 0;
-    this.decay = Math.exp(-1 / (0.009 * sampleRate));
-    this.drop = this.phase = this.pitch = 0;
+    this.high = this.low = this.side = 0;
+    this.smooth = 1 / (0.7 * sampleRate);
+    // A fixed pool allows overlapping splashes without allocating during playback.
+    this.drops = Array.from({ length: 8 }, () => ({ level: 0 }));
+    this.setStyle(style);
+    this.wash = this.target;
+    this.fast = this.cutoff;
+    this.width = this.style.width;
+    this.rate = this.density;
+    this.pan = 0;
   }
 
-  // Scatter short splashes with a different resonance for each nearby drop.
-  sample() {
-    // Let the background shower rise and fall over irregular intervals.
-    if (!this.frames) {
-      this.frames = Math.round((1.5 + Math.random() * 4) * sampleRate);
-      this.step = (0.65 + Math.random() * 0.35 - this.wash) / this.frames;
+  // Keep the filters and active drops ringing when changing style.
+  setStyle(style) {
+    this.style = weather[style];
+    this.swell = Math.random() < 0.5;
+    this.forecast();
+  }
+
+  // Showers alternate between passing bands of rain and quieter breaks.
+  forecast() {
+    const style = this.style;
+    let strength = Math.random();
+    if (style === weather.showers) {
+      this.swell = !this.swell;
+      strength = strength * 0.35 + (this.swell ? 0.65 : 0);
     }
-    this.frames--;
-    this.wash += this.step;
+    this.frames = Math.round((2 + Math.random() * (style === weather.steady ? 4 : 10)) * sampleRate);
+    this.target = style.low + (style.high - style.low) * strength;
+    this.density = style.drops * (0.4 + strength) / sampleRate;
+    this.direction = (Math.random() - 0.5) * style.width * 0.5;
+    const hz = style.cutoff * (1 + (Math.random() - 0.5) * style.width * 0.65);
+    this.cutoff = 1 - Math.exp(-tau * hz / sampleRate);
+  }
+
+  // Small drops are brighter and decay faster than large splashes.
+  scatter() {
+    for (let i = 0; i < this.drops.length; i++) {
+      const drop = this.drops[i];
+      if (drop.level > 0) continue;
+      const size = Math.random();
+      drop.step = tau * (500 + (1 - size) * 2400) / sampleRate;
+      drop.phase = 0;
+      drop.pan = (Math.random() * 2 - 1) * this.width;
+      drop.level = 0.035 + size * size * 0.105;
+      drop.decay = Math.exp(-1 / ((0.004 + size * 0.011) * sampleRate));
+      break;
+    }
+  }
+
+  // A shared wash anchors the center; independent filtered noise adds width.
+  sample() {
+    if (--this.frames <= 0) this.forecast();
+    this.wash += (this.target - this.wash) * this.smooth;
+    this.fast += (this.cutoff - this.fast) * this.smooth;
+    this.width += (this.style.width - this.width) * this.smooth;
+    this.rate += (this.density - this.rate) * this.smooth;
+    this.pan += (this.direction - this.pan) * this.smooth;
     const white = Math.random() * 2 - 1;
     this.high += this.fast * (white - this.high);
     this.low += this.slow * (white - this.low);
-    if (this.drop < 0.003 && Math.random() < 48 / sampleRate) {
-      this.pitch = tau * (550 + Math.random() * 1900) / sampleRate;
-      this.phase = 0;
-      this.drop = 0.045 + Math.random() ** 2 * 0.14;
+    this.side += this.fast * (Math.random() * 2 - 1 - this.side);
+    const center = this.wash * (0.34 * this.high + 0.22 * this.low);
+    const spread = this.side * this.wash * this.width * 0.19 + center * this.pan;
+    this.left = center - spread;
+    this.right = center + spread;
+    if (Math.random() < this.rate) this.scatter();
+    for (let i = 0; i < this.drops.length; i++) {
+      const drop = this.drops[i];
+      if (!drop.level) continue;
+      drop.phase += drop.step;
+      drop.level *= drop.decay;
+      const splash = drop.level * (Math.sin(drop.phase) * 0.55 + white);
+      this.left += splash * (1 - drop.pan);
+      this.right += splash * (1 + drop.pan);
+      if (drop.level < 0.0005) drop.level = 0;
     }
-    this.phase += this.pitch;
-    this.drop *= this.decay;
-    const splash = this.drop * (Math.sin(this.phase) * 0.55 + white);
-    return this.wash * (0.34 * this.high + 0.22 * this.low) + splash;
   }
 }
 
@@ -208,7 +263,7 @@ class SoundMixer extends AudioWorkletProcessor {
   // Keep generator state between render blocks, including across pauses.
   constructor(options) {
     super();
-    this.rain = new Rain();
+    this.rain = new Rain(options.processorOptions?.rainStyle ?? 'showers');
     this.pad = new AmbientPad(options.processorOptions?.evolution ?? 'gentle');
     // Leak below 20 Hz to prevent DC drift. Normalize the brown noise's
     // steady-state power across sample rates.
@@ -221,6 +276,10 @@ class SoundMixer extends AudioWorkletProcessor {
     this.remaining = Infinity;
     this.playing = false;
     this.port.onmessage = ({ data }) => {
+      if (data.rainStyle) {
+        this.rain.setStyle(data.rainStyle);
+        return;
+      }
       if (data.evolution) {
         this.pad.setMode(data.evolution);
         return;
@@ -288,8 +347,17 @@ class SoundMixer extends AudioWorkletProcessor {
         this.brown = this.decay * this.brown + this.drive * (Math.random() * 2 - 1);
         mix += this.brown * brownLevel;
       }
-      if (rainLevel) mix += this.rain.sample() * rainLevel;
-      if (padLevel) this.pad.sample();
+      let rightMix = mix;
+      if (rainLevel) {
+        this.rain.sample();
+        mix += this.rain.left * rainLevel;
+        rightMix += this.rain.right * rainLevel;
+      }
+      if (padLevel) {
+        this.pad.sample();
+        mix += this.pad.left * padLevel;
+        rightMix += this.pad.right * padLevel;
+      }
 
       // Fade in over one second, fade out over the last ten, or pause in 80 ms.
       if (this.playing) {
@@ -298,8 +366,8 @@ class SoundMixer extends AudioWorkletProcessor {
       } else {
         this.level = Math.max(0, this.level - 1 / (0.08 * sampleRate));
       }
-      samples[i] = this.limit(padLevel ? mix + this.pad.left * padLevel : mix) * this.level;
-      right[i] = padLevel ? this.limit(mix + this.pad.right * padLevel) * this.level : samples[i];
+      samples[i] = this.limit(mix) * this.level;
+      right[i] = rightMix === mix ? samples[i] : this.limit(rightMix) * this.level;
       if (!this.level) {
         this.playing = false;
         if (!this.remaining) {

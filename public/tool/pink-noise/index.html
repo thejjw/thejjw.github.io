@@ -127,7 +127,7 @@
     }
     input[type="range"] { width: 100%; min-width: 0; margin: 0; height: 2.75rem; accent-color: var(--pink); cursor: pointer; }
     #volume { margin: 0 0 1rem; }
-    .layers { margin-bottom: 1.25rem; }
+    .layers { margin-bottom: .6rem; }
     .layer {
       display: grid;
       grid-template-columns: 11rem minmax(0, 1fr) 3rem;
@@ -262,6 +262,8 @@
     #custom small { display: block; color: var(--muted); font-weight: 400; }
     #custom input { width: 6rem; }
     .evolution { display: flex; align-items: center; gap: .8rem; margin: .4rem 0 1.25rem; }
+    .evolution:has(+ .evolution) { margin-bottom: .8rem; }
+    .evolution select { width: 8rem; }
     .evolution label { font-weight: 560; flex: 1; }
     .evolution small { display: block; color: var(--muted); font-weight: 400; }
     #custom input, dialog input, .library select, .evolution select {
@@ -500,6 +502,15 @@
       </div>
     </div>
     <div class="evolution">
+      <label for="rainStyle">Rain style<small id="weather"></small></label>
+      <select id="rainStyle" aria-label="Rain style" aria-describedby="weather">
+        <option value="drizzle">Drizzle</option>
+        <option value="steady">Steady</option>
+        <option value="showers" selected>Showers</option>
+        <option value="downpour">Downpour</option>
+      </select>
+    </div>
+    <div class="evolution">
       <label for="evolution">Pad evolution<small id="character"></small></label>
       <select id="evolution" aria-label="Pad evolution" aria-describedby="character">
         <option value="still">Still</option>
@@ -678,28 +689,42 @@
       if (gain) gain.gain.setTargetAtTime(volume.valueAsNumber / 100, context.currentTime, 0.015);
     }
 
-    const evolution = document.querySelector('#evolution');
-    const characters = {
-      still: 'One sustained chord with slow swells.',
-      gentle: 'Slow chord changes and sparse, soft notes.',
-      flowing: 'More frequent chords and melodic notes.',
-      dreamlike: 'Brighter bells and wider stereo movement.',
-    };
-    function validEvolution(mode) {
-      return typeof mode === 'string' && Object.hasOwn(characters, mode);
-    }
-    if (validEvolution(preferences.pad?.evolution)) evolution.value = preferences.pad.evolution;
+    // Keep defaults implicit so older presets and links remain usable.
+    const modes = [
+      { layer: 'rain', select: document.querySelector('#rainStyle'), fallback: 'showers', descriptions: {
+        drizzle: 'Light rain with scattered, bright drops.',
+        steady: 'Even rainfall with a centered sound.',
+        showers: 'Passing swells and quieter breaks.',
+        downpour: 'Dense, deeper rain with overlapping splashes.',
+      } },
+      { layer: 'pad', select: document.querySelector('#evolution'), fallback: 'gentle', descriptions: {
+        still: 'One sustained chord with slow swells.',
+        gentle: 'Slow chord changes and sparse, soft notes.',
+        flowing: 'More frequent chords and melodic notes.',
+        dreamlike: 'Brighter bells and wider stereo movement.',
+      } },
+    ];
 
-    function updateEvolution() {
-      document.querySelector('#character').textContent = characters[evolution.value];
-      mixer?.port.postMessage({ evolution: evolution.value });
+    function validMode(mode, value) {
+      return typeof value === 'string' && Object.hasOwn(mode.descriptions, value);
     }
-    updateEvolution();
-    evolution.addEventListener('change', () => {
-      updateEvolution();
-      clearSharedMix();
-      syncPresets();
-    });
+
+    function updateMode({ select, descriptions }) {
+      document.getElementById(select.getAttribute('aria-describedby')).textContent = descriptions[select.value];
+      mixer?.port.postMessage({ [select.id]: select.value });
+    }
+
+    for (const mode of modes) {
+      const { layer, select } = mode;
+      const saved = preferences[layer]?.[select.id];
+      if (validMode(mode, saved)) select.value = saved;
+      updateMode(mode);
+      select.addEventListener('change', () => {
+        updateMode(mode);
+        clearSharedMix();
+        syncPresets();
+      });
+    }
 
     const layers = Array.from(document.querySelectorAll('.layer'), row => {
       const enabled = row.querySelector('[type="checkbox"]');
@@ -760,8 +785,9 @@
       for (const { slider, enabled } of layers) {
         mix[slider.id] = { volume: slider.valueAsNumber, enabled: enabled.checked };
       }
-      // Keep the original file and link format for the default mode.
-      if (evolution.value !== 'gentle') mix.pad.evolution = evolution.value;
+      for (const { layer, select, fallback } of modes) {
+        if (select.value !== fallback) mix[layer][select.id] = select.value;
+      }
       return mix;
     }
 
@@ -775,8 +801,8 @@
           const layer = entry.mix[slider.id];
           return typeof layer?.enabled === 'boolean' && Number.isInteger(layer.volume) &&
             layer.volume >= 0 && layer.volume <= 100 &&
-            (Object.keys(layer).length === 2 || (slider.id === 'pad' &&
-              Object.keys(layer).length === 3 && validEvolution(layer.evolution)));
+            (Object.keys(layer).length === 2 || (Object.keys(layer).length === 3 &&
+              modes.some(mode => mode.layer === slider.id && validMode(mode, layer[mode.select.id]))));
         });
     }
 
@@ -814,7 +840,8 @@
         button.setAttribute('aria-pressed', String(matches));
       }
       // Custom presets also remember the positions of muted sliders.
-      const matches = ({ mix }) => (mix.pad.evolution ?? 'gentle') === evolution.value &&
+      const matches = ({ mix }) => modes.every(({ layer, select, fallback }) =>
+        (mix[layer][select.id] ?? fallback) === select.value) &&
         layers.every(({ slider, enabled }) =>
           mix[slider.id].enabled === enabled.checked && mix[slider.id].volume === slider.valueAsNumber
         );
@@ -824,10 +851,14 @@
     }
 
     function applyMix(mix, { shared = false, builtIn = false } = {}) {
-      const mode = mix.pad?.evolution ?? 'gentle';
-      if (!builtIn && mode !== evolution.value) {
-        evolution.value = mode;
-        updateEvolution();
+      if (!builtIn) {
+        for (const mode of modes) {
+          const { layer, select, fallback } = mode;
+          const value = mix[layer][select.id] ?? fallback;
+          if (value === select.value) continue;
+          select.value = value;
+          updateMode(mode);
+        }
       }
       for (const { slider, enabled, update } of layers) {
         const layer = mix[slider.id];
@@ -887,7 +918,9 @@
       for (const { slider, enabled } of layers) {
         params.set(slider.id, (enabled.checked ? '' : 'm') + slider.value);
       }
-      if (evolution.value !== 'gentle') params.set('evolution', evolution.value);
+      for (const { select, fallback } of modes) {
+        if (select.value !== fallback) params.set(select.id, select.value);
+      }
       const url = new URL(location.href);
       url.search = '';
       url.hash = params.toString();
@@ -934,9 +967,13 @@
         const muted = value.startsWith('m');
         mix[slider.id] = { enabled: !muted, volume: Number(muted ? value.slice(1) : value) };
       }
-      const hasMode = params.has('evolution');
-      if (hasMode && mix.pad) mix.pad.evolution = params.get('evolution');
-      if (params.get('mix') !== '1' || params.size !== layers.length + 2 + Number(hasMode) ||
+      let expected = layers.length + 2;
+      for (const { layer, select } of modes) {
+        if (!params.has(select.id) || !mix[layer]) continue;
+        mix[layer][select.id] = params.get(select.id);
+        expected++;
+      }
+      if (params.get('mix') !== '1' || params.size !== expected ||
           !validPreset({ name, mix })) {
         sharedMix.textContent = 'Invalid preset link. Your mix has not changed.';
         return;
@@ -957,7 +994,9 @@
     });
 
     function sameMix(a, b) {
-      if ((a.pad.evolution ?? 'gentle') !== (b.pad.evolution ?? 'gentle')) return false;
+      for (const { layer, select, fallback } of modes) {
+        if ((a[layer][select.id] ?? fallback) !== (b[layer][select.id] ?? fallback)) return false;
+      }
       return layers.every(({ slider: { id } }) =>
         a[id].enabled === b[id].enabled && a[id].volume === b[id].volume
       );
@@ -1132,7 +1171,7 @@
         mixer = new AudioWorkletNode(context, 'sound-mixer', {
           numberOfInputs: 0,
           outputChannelCount: [2],
-          processorOptions: { evolution: evolution.value },
+          processorOptions: Object.fromEntries(modes.map(({ select }) => [select.id, select.value])),
         });
         mixer.onprocessorerror = audioFailed;
         mixer.port.onmessage = ({ data }) => {
