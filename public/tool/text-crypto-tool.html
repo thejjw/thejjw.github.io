@@ -274,43 +274,6 @@
         </div>
     </div>
 
-    <!-- Firebase Initialization (Required but not used for this crypto demo) -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        // Global variables provided by the environment
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
-        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
-
-        let app, db, auth;
-
-        if (Object.keys(firebaseConfig).length > 0) {
-            try {
-                app = initializeApp(firebaseConfig);
-                db = getFirestore(app);
-                auth = getAuth(app);
-                
-                // Authenticate user
-                (async () => {
-                    try {
-                        if (initialAuthToken) {
-                            await signInWithCustomToken(auth, initialAuthToken);
-                        } else {
-                            await signInAnonymously(auth);
-                        }
-                    } catch (error) {
-                        console.error("Firebase Auth Error:", error);
-                    }
-                })();
-            } catch (error) {
-                console.error("Firebase Initialization Error:", error);
-            }
-        }
-    </script>
-    
     <!-- Core Application Logic (Web Crypto API) -->
     <script>
         // --- Crypto Constants ---
@@ -487,16 +450,17 @@
         }
 
         // Utility to copy text to clipboard
-        function copyToClipboard(elementId) {
+        async function copyToClipboard(elementId) {
             const element = document.getElementById(elementId);
-            // Ensure the input is visible and not disabled for selection/copying
-            element.type = 'text'; 
-            element.select();
-            document.execCommand('copy');
-            // Revert type back to password after a brief delay if needed, but for generated passphrase we usually keep it visible.
-            updateStatus(`Copied contents of ${elementId} to clipboard!`);
+            try {
+                await navigator.clipboard.writeText(element.value);
+                updateStatus('Copied to clipboard.');
+            } catch (error) {
+                element.focus();
+                element.select();
+                updateStatus('Clipboard unavailable. Copy manually using your browser.', true);
+            }
         }
-        window.copyToClipboard = copyToClipboard; // Expose to HTML
         // --- Core Crypto Functions ---
 
         // Helper function to derive a key from a password and salt
