@@ -165,21 +165,21 @@ numeric `id` — the value the `countrylist` search param expects — along with
 
 Numeric `countrylist` codes (from `api/static/all`, verified 2026-07-03):
 
-| Code | Country | Code | Country | Code | Country |
-|---|---|---|---|---|---|
-| 21 | Argentina | 269 | Italy | 392 | Poland |
-| 23 | Australia | 267 | Japan | 268 | Portugal |
-| 26 | Belgium | 357 | Lithuania | 400 | Romania |
-| 29 | Brazil | 378 | Malaysia | 408 | Singapore |
-| 33 | Canada | 65 | Mexico | 412 | Slovakia |
-| 36 | Colombia | 67 | Netherlands | 447 | South Africa |
-| 307 | Czech Republic | 390 | Philippines | **348** | **South Korea** |
-| 45 | France | 270 | Spain | 73 | Sweden |
-| 39 | Germany | 34 | Switzerland | 425 | Thailand |
-| 327 | Greece | 432 | Turkey | 436 | Ukraine |
-| 331 | Hong Kong | 46 | United Kingdom | 78 | United States |
-| 334 | Hungary | 265 | Iceland | 337 | India |
-| 336 | Israel | | | | |
+| Code | Country        | Code | Country        | Code    | Country         |
+| ---- | -------------- | ---- | -------------- | ------- | --------------- |
+| 21   | Argentina      | 269  | Italy          | 392     | Poland          |
+| 23   | Australia      | 267  | Japan          | 268     | Portugal        |
+| 26   | Belgium        | 357  | Lithuania      | 400     | Romania         |
+| 29   | Brazil         | 378  | Malaysia       | 408     | Singapore       |
+| 33   | Canada         | 65   | Mexico         | 412     | Slovakia        |
+| 36   | Colombia       | 67   | Netherlands    | 447     | South Africa    |
+| 307  | Czech Republic | 390  | Philippines    | **348** | **South Korea** |
+| 45   | France         | 270  | Spain          | 73      | Sweden          |
+| 39   | Germany        | 34   | Switzerland    | 425     | Thailand        |
+| 327  | Greece         | 432  | Turkey         | 436     | Ukraine         |
+| 331  | Hong Kong      | 46   | United Kingdom | 78      | United States   |
+| 334  | Hungary        | 265  | Iceland        | 337     | India           |
+| 336  | Israel         |      |                |         |                 |
 
 Note: the unogs.com **site UI** uses ISO-2 codes (`kr`, `au`) in its dropdown, but the
 **API** uses these numeric ids.

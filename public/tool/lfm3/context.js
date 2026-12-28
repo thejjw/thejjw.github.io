@@ -1,7 +1,16 @@
 // LFM3-VL-2B's 128,000 positions include the generated reply.
 export const replyLimit = 512;
 export const defaultInput = 8192;
-export const inputLimits = [1024, 2048, 4096, defaultInput, 16384, 32768, 65536, 128000 - replyLimit];
+export const inputLimits = [
+  1024,
+  2048,
+  4096,
+  defaultInput,
+  16384,
+  32768,
+  65536,
+  128000 - replyLimit,
+];
 export const decoderBytes = 1314248704;
 export const visionBytes = 196153344;
 

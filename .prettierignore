@@ -9,6 +9,17 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+.artcraft
+test-results
+playwright-report
+**/package-lock.json
+# Upstream distributions and embedded binary data
+public/custom/
+public/tool/lib/
+public/tool/gchqcc*/
+public/tool/iio/
+public/tool/spc/
+public/tool/wjc/
 *.local
 
 .vscode/*
