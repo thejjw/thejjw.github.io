@@ -442,8 +442,11 @@ print(os.uname())
           analyzeBtn.disabled = true;
           loadingPromise = Magika.create();
         }
-        magika = await loadingPromise;
-        analyzeBtn.disabled = false;
+        try {
+          magika = await loadingPromise;
+        } finally {
+          loadingPromise = null;
+        }
         modelNameEl.textContent = magika.getModelName();
         const modelVersion = magika.getModelName();
         if (modelVersion) {
@@ -459,7 +462,7 @@ print(os.uname())
         return magika;
       };
 
-      const buildBytes = async () => {
+      const buildBytes = async (config) => {
         if (currentMode === "text") {
           const value = textInput.value.trim();
           if (!value) throw new Error("Please paste some text.");
@@ -475,11 +478,13 @@ print(os.uname())
             `File exceeds ${MAX_FILE_SIZE_MB} MB limit (${file.size.toLocaleString()} bytes).`,
           );
         }
-        return {
-          source: file.name,
-          bytes: new Uint8Array(await file.arrayBuffer()),
-          file,
-        };
+        // This bundled model reads only the first and last block. Keep the
+        // full input for tiny files and models that also use middle features.
+        const block = config.block_size;
+        const sample = !config.mid_size && file.size > 2 * block && 2 * block >= config.min_file_size_for_dl
+          ? new Blob([file.slice(0, block), file.slice(-block)])
+          : file;
+        return { source: file.name, bytes: new Uint8Array(await sample.arrayBuffer()) };
       };
 
       const showResult = (source, magikaResult) => {
@@ -520,10 +525,10 @@ print(os.uname())
 
       analyzeBtn.addEventListener("click", async () => {
         try {
-          const magikaInstance = await ensureMagika();
-          const { source, bytes } = await buildBytes();
-          statusMessageEl.textContent = `Analyzing ${source}...`;
           analyzeBtn.disabled = true;
+          const magikaInstance = await ensureMagika();
+          const { source, bytes } = await buildBytes(magikaInstance.model_config);
+          statusMessageEl.textContent = `Analyzing ${source}...`;
           const result = await magikaInstance.identifyBytes(bytes);
           statusMessageEl.textContent = "Analysis done.";
           showResult(source, result);
