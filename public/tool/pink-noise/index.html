@@ -38,7 +38,7 @@
     }
     button:hover { background: #ffced5; }
     button:active { transform: scale(.98); }
-    button:focus-visible, input:focus-visible, input:focus-visible + span {
+    a:focus-visible, button:focus-visible, input:focus-visible, input:focus-visible + span {
       outline: 3px solid white;
       outline-offset: 4px;
     }
@@ -292,6 +292,9 @@
     #custom.active input { border-color: var(--pink); }
     #note { margin-top: 1rem; font-size: .95rem; }
     #error { color: var(--pink); }
+    footer { margin-top: 2rem; color: var(--muted); font-size: .9rem; flex-wrap: wrap; }
+    footer a { color: var(--pink); text-underline-offset: .2em; padding-block: .65rem; }
+    footer a:hover { color: white; }
     @media (max-width: 32rem) {
       .options { grid-template-columns: repeat(3, 1fr); }
       .library { gap: .35rem; }
@@ -581,6 +584,10 @@
       <button type="submit">Set timer</button>
     </form>
     <p id="note">Plays until you pause it.</p>
+    <footer class="row">
+      <a href="https://jjw.is-a.dev/">Back to jjw.is-a.dev</a>
+      <span>&copy; 2026 @thejjw</span>
+    </footer>
   </main>
   <input id="preset-file" type="file" accept=".json,application/json" hidden>
   <dialog id="share-dialog" aria-labelledby="share-title">
