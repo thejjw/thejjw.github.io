@@ -1,4 +1,5 @@
 name: Deploy
+run-name: ${{ inputs.dry_run && 'Validate only' || 'Publish website' }}
 
 on:
   push:
@@ -18,7 +19,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

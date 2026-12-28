@@ -4,23 +4,23 @@ This folder holds the deployment of four upstream applications from the
 [Storytold](https://github.com/storytold) organisation under this site's
 GitHub Pages deployment.
 
-| Application | Path            | Upstream                                                          |
-| ----------- | --------------- | ----------------------------------------------------------------- |
-| PhotoCraft  | `/photocraft/`  | [storytold/photocraft](https://github.com/storytold/photocraft)   |
-| PdfCraft    | `/pdfcraft/`    | [storytold/pdfcraft](https://github.com/storytold/pdfcraft)       |
-| SoundCraft  | `/soundcraft/`  | [storytold/soundcraft](https://github.com/storytold/soundcraft)   |
-| WordCraft   | `/wordcraft/`   | [storytold/wordcraft](https://github.com/storytold/wordcraft)     |
+| Application | Path           | Upstream                                                        |
+| ----------- | -------------- | --------------------------------------------------------------- |
+| PhotoCraft  | `/photocraft/` | [storytold/photocraft](https://github.com/storytold/photocraft) |
+| PdfCraft    | `/pdfcraft/`   | [storytold/pdfcraft](https://github.com/storytold/pdfcraft)     |
+| SoundCraft  | `/soundcraft/` | [storytold/soundcraft](https://github.com/storytold/soundcraft) |
+| WordCraft   | `/wordcraft/`  | [storytold/wordcraft](https://github.com/storytold/wordcraft)   |
 
 The landing page at `/crafting/` groups four browser tools and sixteen
 additional projects by category. Entries in the manifest's `catalog` array
 link to GitHub. The build downloads only entries in `apps`.
 
-| Category | Additional projects on GitHub |
-| --- | --- |
+| Category                    | Additional projects on GitHub                                                                                  |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Images, design and drafting | CADCraft, VectorCraft, FigCraft, LightCraft, DesignCraft, FontCraft, StencilCraft, TextureCraft, MaterialCraft |
-| Documents and presentations | GridCraft, DeckCraft |
-| Video, audio and motion | FilmCraft, EffectCraft, AniCraft, LoopCraft |
-| Utilities | Craft Anything |
+| Documents and presentations | GridCraft, DeckCraft                                                                                           |
+| Video, audio and motion     | FilmCraft, EffectCraft, AniCraft, LoopCraft                                                                    |
+| Utilities                   | Craft Anything                                                                                                 |
 
 The applications are the upstream
 release builds, unmodified and redistributed under their own licenses
@@ -126,6 +126,7 @@ single application can be rolled back with `git revert`.
    operation; copy changed values into the second table of COMPATIBILITY.md.
    An application can pass validation and still fail to start, so do not
    skip the smoke tests.
+
 6. **Push and watch.** Push to `main` and follow the `Deploy` and
    `ArtCraft smoke tests` runs (`gh run watch <id> --exit-status`). Then open
    the live site, which is served from the custom domain in `CNAME`
@@ -163,14 +164,11 @@ git revert <the commit that bumped the version>
 git push
 ```
 
-To remove the whole suite, revert every commit it added, newest first. With
-`c460746` as the first commit of the suite:
-
-```sh
-git revert --no-commit c460746^..HEAD
-git commit -m "revert: remove the ArtCraft suite"
-git push
-```
+To remove the whole suite, review `git log -- artcraft scripts/artcraft` and
+the related deployment workflow, package scripts and homepage links. Revert
+only the suite changes, newest first. Do not revert a range through `HEAD`:
+that would also undo unrelated website updates. Review the resulting diff
+before publishing.
 
 The workflow rebuilds the site from the older pinned versions. GitHub Pages
 keeps the previous deployment in its own history as well, so the site can be
@@ -178,13 +176,13 @@ switched back from the Pages tab of the repository settings.
 
 ## Troubleshooting
 
-| Symptom                                           | Cause and fix                                                                                                                             |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| The application shows a blank canvas              | The browser has neither WebGPU nor WebGL2. PhotoCraft accepts `?webgl` and `?cpu` in its URL.                                             |
-| A page loads but stays on "Loading …"             | The WebAssembly file did not arrive. Check the network tab for a 404 and run `npm run artcraft:validate` locally.                         |
-| The browser serves an old version after an update | GitHub Pages caches files with a stable name for a few minutes. Hard-reload the tab to bypass the cached copy.                            |
-| `validation failed` during the build              | A file that the page loads is missing from the build. The message names the application and the file.                                     |
-| The deploy workflow fails while fetching          | The pinned release or its checksum no longer matches. Run `npm run artcraft:fetch` to see the mismatch.                                   |
+| Symptom                                           | Cause and fix                                                                                                     |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| The application shows a blank canvas              | The browser has neither WebGPU nor WebGL2. PhotoCraft accepts `?webgl` and `?cpu` in its URL.                     |
+| A page loads but stays on "Loading …"             | The WebAssembly file did not arrive. Check the network tab for a 404 and run `npm run artcraft:validate` locally. |
+| The browser serves an old version after an update | GitHub Pages caches files with a stable name for a few minutes. Hard-reload the tab to bypass the cached copy.    |
+| `validation failed` during the build              | A file that the page loads is missing from the build. The message names the application and the file.             |
+| The deploy workflow fails while fetching          | The pinned release or its checksum no longer matches. Run `npm run artcraft:fetch` to see the mismatch.           |
 
 Deployment logs live in the `Actions` tab of the repository. The deploy
 workflow publishes to the `github-pages` environment, and the smoke tests

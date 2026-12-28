@@ -33,17 +33,30 @@ const MIME = {
 
 /** Serve the built site the way GitHub Pages does: no SPA fallback, 404s. */
 const server = http.createServer(async (request, response) => {
-  const requestPath = decodeURIComponent(
-    new URL(request.url, 'http://localhost').pathname
-  );
+  let url, requestPath;
+  try {
+    url = new URL(request.url, 'http://localhost');
+    requestPath = decodeURIComponent(url.pathname);
+  } catch {
+    response.writeHead(400).end('Invalid URL');
+    return;
+  }
   let target = path.join(root, requestPath);
-  if (!target.startsWith(root)) {
+  const relative = path.relative(root, target);
+  if (relative.startsWith('..') || path.isAbsolute(relative)) {
     response.writeHead(403).end('Forbidden');
     return;
   }
   try {
     const info = await stat(target);
-    if (info.isDirectory()) target = path.join(target, 'index.html');
+    if (info.isDirectory()) {
+      if (!url.pathname.endsWith('/')) {
+        const location = '/' + url.pathname.replace(/^\/+/, '') + '/' + url.search;
+        response.writeHead(301, { Location: location }).end();
+        return;
+      }
+      target = path.join(target, 'index.html');
+    }
   } catch {
     response.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
     return;

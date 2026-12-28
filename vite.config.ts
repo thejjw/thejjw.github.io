@@ -9,6 +9,10 @@ const googleAnalyticsId = (CONFIG as Config).googleAnalytics?.id;
 // https://vitejs.dev/config/
 export default defineConfig({
   base: CONFIG.base || '/',
+  // Standalone tools use browser import maps, not Vite dependencies.
+  optimizeDeps: { entries: ['index.html'] },
+  // Release extraction replaces entire directories while Vite is running.
+  server: { watch: { ignored: ['**/.artcraft/**'] } },
   plugins: [
     react(),
     createHtmlPlugin({

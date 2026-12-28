@@ -30,11 +30,14 @@ function compareVersions(left, right) {
 
 /** The latest release of a repository, or null. */
 async function latestRelease(slug) {
+  const headers = { 'User-Agent': 'artcraft-update-check' };
+  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   const response = await fetch(
     `https://api.github.com/repos/${slug}/releases/latest`,
-    { headers: { 'User-Agent': 'artcraft-update-check' } }
+    { headers }
   );
-  if (!response.ok) return null;
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`${slug}: release check failed (HTTP ${response.status})`);
   return response.json();
 }
 

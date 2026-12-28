@@ -11,7 +11,6 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -152,10 +151,14 @@ async function fetchApp(app, options) {
   const slug = app.repo.replace('https://github.com/', '').replace(/\/$/, '');
   const release = `https://github.com/${slug}/releases/download/${app.tag}`;
   const archive = path.join(cacheDir, app.asset);
-  const sums = path.join(cacheDir, `${app.id}-SHA256SUMS.txt`);
+  const sums = path.join(cacheDir, `${app.asset}-SHA256SUMS.txt`);
 
   console.log(`> ${app.id} ${app.tag}`);
   if (!options.offline) {
+    if (options.force) {
+      await rm(archive, { force: true });
+      await rm(sums, { force: true });
+    }
     await download(`${release}/${app.asset}`, archive);
     await download(`${release}/SHA256SUMS.txt`, sums);
   } else if (!existsSync(archive)) {
@@ -188,12 +191,12 @@ async function fetchApp(app, options) {
   }
 
   const target = path.join(stageDir, app.id);
-  await rm(target, { recursive: true, force: true });
-  const temporary = await mkdtemp(path.join(os.tmpdir(), 'artcraft-'));
+  // Stage on the destination filesystem so rename works across drive layouts.
+  const temporary = await mkdtemp(path.join(stageDir, '.unpack-'));
   try {
     await unzip(archive, temporary);
     const wrapper = await wrapperDirectory(temporary);
-    await mkdir(path.dirname(target), { recursive: true });
+    await rm(target, { recursive: true, force: true });
     await rename(wrapper, target);
     await pruneAppFiles(target);
     // Both the boot loader and editor import ./snippets (storytold/photocraft#10017).
@@ -234,9 +237,6 @@ await mkdir(cacheDir, { recursive: true });
 await mkdir(stageDir, { recursive: true });
 
 for (const app of selected) {
-  if (options.force) {
-    await rm(path.join(cacheDir, app.asset), { force: true });
-  }
   await fetchApp(app, options);
 }
 
