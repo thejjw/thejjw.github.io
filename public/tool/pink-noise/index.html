@@ -195,8 +195,11 @@
     .options { display: grid; grid-template-columns: repeat(6, 1fr); gap: .5rem; margin-top: .9rem; }
     .options label { position: relative; cursor: pointer; }
     .options input { position: absolute; opacity: 0; margin: 0; }
-    .options span {
-      display: block;
+    .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .75rem; }
+    .presets button { min-width: 0; min-height: 2.75rem; gap: .45rem; color: inherit; font-size: 1rem; }
+    .presets svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+    .options span { display: block; }
+    .options span, .presets button {
       text-align: center;
       border-radius: .75rem;
       padding: .8rem 0;
@@ -204,8 +207,16 @@
       border: 1px solid transparent;
       font-weight: 560;
     }
-    .options label:hover span { background: #372e39; }
-    .options :checked + span { background: #412934; color: var(--pink); border-color: var(--pink); }
+    .options label:hover span, .presets button:hover { background: #372e39; }
+    .options :checked + span, .presets [aria-pressed="true"] {
+      background: #412934;
+      color: var(--pink);
+      border-color: var(--pink);
+    }
+    @media (max-width: 26rem) {
+      .presets svg { display: none; }
+      .presets button { font-size: .95rem; }
+    }
     #custom { display: flex; align-items: center; gap: .6rem; margin-top: .75rem; }
     #custom label { margin-right: auto; font-weight: 560; }
     #custom small { display: block; color: var(--muted); font-weight: 400; }
@@ -358,6 +369,26 @@
               fill="none" stroke="#fff4ee" stroke-width="3" stroke-linecap="round" opacity=".65"/>
       </svg>
       <div>Remaining<strong id="remaining">No timer</strong></div>
+    </div>
+    <div class="presets" role="group" aria-label="Mix presets">
+      <button type="button" value="study">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>
+        </svg>
+        Study
+      </button>
+      <button type="button" value="sleep">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 14A9.3 9.3 0 0 1 10 3a9.2 9.2 0 1 0 11 11Z"/>
+        </svg>
+        Sleep
+      </button>
+      <button type="button" value="relaxation">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2 8q2.5-3 5 0t5 0 5 0 5 0M2 13q2.5-3 5 0t5 0 5 0 5 0M2 18q2.5-3 5 0t5 0 5 0 5 0"/>
+        </svg>
+        Relaxation
+      </button>
     </div>
     <div class="layers" role="group" aria-label="Sound layers">
       <div class="layer">
@@ -557,7 +588,7 @@
 
       // Moving the slider brings a muted sound into the mix. Switching it
       // off leaves the chosen level intact for the next time it is enabled.
-      function update() {
+      function update(fadeSeconds = 0.03) {
         output.value = `${slider.value}%`;
         if (!mixer) return;
         const level = enabled.checked ? slider.valueAsNumber / 100 : 0;
@@ -566,10 +597,10 @@
         const current = param.value;
         param.cancelScheduledValues(now);
         param.setValueAtTime(playing ? current : level, now);
-        if (playing) param.linearRampToValueAtTime(level, now + 0.03);
+        if (playing) param.linearRampToValueAtTime(level, now + fadeSeconds);
       }
 
-      enabled.addEventListener('change', () => {
+      enabled.addEventListener('input', () => {
         if (enabled.checked && !slider.valueAsNumber) slider.value = slider.defaultValue;
         update();
       });
@@ -580,6 +611,41 @@
       update();
       return { slider, enabled, update };
     });
+
+    const mixes = {
+      study: { pink: 55, white: 25, rain: 20 },
+      sleep: { pink: 25, brown: 45, rain: 15 },
+      relaxation: { brown: 20, rain: 60, pad: 40 },
+    };
+    const presetButtons = document.querySelectorAll('.presets button');
+
+    // Derive the highlight from the audible mix, including after a reload.
+    function syncPresets() {
+      for (const button of presetButtons) {
+        const mix = mixes[button.value];
+        const matches = layers.every(({ slider, enabled }) =>
+          (enabled.checked ? slider.valueAsNumber : 0) === (mix[slider.id] ?? 0)
+        );
+        button.setAttribute('aria-pressed', String(matches));
+      }
+    }
+
+    for (const button of presetButtons) {
+      button.addEventListener('click', () => {
+        const mix = mixes[button.value];
+        for (const { slider, enabled, update } of layers) {
+          const level = mix[slider.id];
+          enabled.checked = level !== undefined;
+          // Preserve muted slider positions for manual adjustments.
+          if (enabled.checked) slider.valueAsNumber = level;
+          update(0.4);
+        }
+        syncPresets();
+        savePreferences();
+      });
+    }
+    document.querySelector('.layers').addEventListener('input', syncPresets);
+    syncPresets();
 
     // Save committed changes, not every sample of a slider drag or timer tick.
     function savePreferences() {
