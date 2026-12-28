@@ -36,20 +36,160 @@ class Rain {
   }
 }
 
-class AmbientPad {
-  // An open fifth and soft upper voices swell independently, without a beat.
-  constructor() {
-    this.time = 0;
+// All voicings share the A major pentatonic scale, so long fades can overlap.
+const pitches = [110, 123.47, 138.59, 164.81, 185, 220, 246.94, 277.18, 329.63, 370];
+const chords = [
+  [0, 3, 5, 7], [4, 5, 7, 8], [3, 6, 8, 9],
+  [1, 4, 6, 8], [2, 3, 5, 7], [0, 3, 6, 9],
+];
+const styles = {
+  gentle: { chord: 29, note: 10, motion: 0.35, fade: 3.2 },
+  flowing: { chord: 15, note: 4, motion: 0.65, fade: 1.8 },
+  dreamlike: { chord: 19, note: 3, motion: 1, fade: 2.5 },
+};
+
+// Four unequal delay lines scatter reflections between the stereo channels.
+class Reflection {
+  constructor(seconds) {
+    this.buffer = new Float32Array(Math.round(seconds * sampleRate));
+    this.index = 0;
+    this.value = 0;
+    this.damping = 1 - Math.exp(-tau * 2400 / sampleRate);
   }
 
-  // Slight detuning in the low pair keeps the sustained chord moving.
-  sample() {
+  // Absorb high frequencies on each trip through the room.
+  push(input) {
+    this.value += this.damping * (this.buffer[this.index] - this.value);
+    this.buffer[this.index++] = input;
+    if (this.index === this.buffer.length) this.index = 0;
+  }
+}
+
+class AmbientPad {
+  constructor(mode) {
+    this.time = 0;
+    this.voices = pitches.map(hz => ({
+      step: tau * hz / sampleRate, phase: Math.random() * tau,
+      level: 0, target: 0, pan: 0, drift: 0, color: 0, frames: 0,
+    }));
+    this.room = [0.0371, 0.0437, 0.0593, 0.0719].map(delay => new Reflection(delay));
+    this.chord = -1;
+    this.started = false;
+    this.notePhase = this.noteLevel = this.noteStep = this.notePan = 0;
+    this.attack = this.release = 0;
+    this.glide = 1 / (1.5 * sampleRate);
+    this.blend = mode === 'still' ? 0 : 1;
+    this.setMode(mode);
+  }
+
+  // Retain oscillator phases and room tails across live changes.
+  setMode(mode) {
+    this.still = mode === 'still';
+    if (!this.still) {
+      this.style = styles[mode];
+      this.chordFrames = 0;
+      const next = Math.round((2 + Math.random() * this.style.note) * sampleRate);
+      if (!this.noteLevel) this.noteFrames = next;
+      else if (next < this.noteFrames) {
+        // Finish the current note smoothly when switching to a busier mode.
+        this.noteFrames = next;
+        this.decay = Math.exp((-7 - Math.log(this.release)) / next);
+      }
+      for (const voice of this.voices) voice.frames = 0;
+    }
+  }
+
+  // Keep shared notes ringing, fading the other voices at different rates.
+  changeChord() {
+    const offset = 1 + Math.floor(Math.random() * (this.started ? chords.length - 1 : chords.length));
+    this.chord = (this.chord + offset) % chords.length;
+    const notes = chords[this.chord];
+    this.chordFrames = Math.round((this.style.chord + 11 * Math.random()) * sampleRate);
+    for (let i = 0; i < this.voices.length; i++) {
+      const voice = this.voices[i];
+      const rank = notes.indexOf(i);
+      voice.target = rank < 0 ? 0 : (0.105 + Math.random() * 0.025) / (1 + 0.45 * rank);
+      voice.fade = 1 / (sampleRate * this.style.fade * (0.6 + Math.random() * 0.6));
+      if (!this.started) voice.level = voice.target;
+    }
+    this.started = true;
+  }
+
+  // A soft, struck upper note with a slow attack and a longer decay.
+  ring() {
+    const notes = chords[this.chord];
+    const pitch = pitches[notes[Math.floor(Math.random() * notes.length)]];
+    const motion = this.style.motion;
+    this.noteStep = tau * pitch * (pitch < 200 ? 4 : 2) / sampleRate;
+    this.notePan = (Math.random() - 0.5) * motion;
+    this.noteLevel = (0.022 + motion * 0.035) * (0.7 + Math.random() * 0.3);
+    this.attack = this.release = 1;
+    this.noteFrames = Math.round(this.style.note * (1 + Math.random()) * sampleRate);
+    this.decay = Math.exp(-7 / this.noteFrames);
+    this.rise = Math.exp(-1 / (sampleRate * (0.22 - 0.15 * motion)));
+  }
+
+  // Preserve the original drone in Still mode.
+  drone() {
     const t = tau * this.time++ / sampleRate;
     const low = Math.sin(110 * t) + 0.6 * Math.sin(110.085 * t);
     const fifth = Math.sin(165 * t) * (0.65 + 0.25 * Math.sin(t / 23));
     const upper = Math.sin(247.5 * t) * (0.3 + 0.27 * Math.sin(t / 37));
     const color = Math.sin(275 * t) * (0.22 - 0.2 * Math.sin(t / 31));
     return 0.095 * (low + fifth + upper + color);
+  }
+
+  // Render into reusable fields; no per-sample arrays on the audio thread.
+  sample() {
+    const step = 1 / (2 * sampleRate);
+    this.blend = this.still ? Math.max(0, this.blend - step) : Math.min(1, this.blend + step);
+    const dry = this.blend < 1 ? this.drone() * (1 - this.blend) : 0;
+    this.left = this.right = dry;
+    if (!this.blend) return;
+
+    if (--this.chordFrames <= 0) this.changeChord();
+    if (--this.noteFrames <= 0) this.ring();
+    let left = 0, right = 0;
+    for (let i = 0; i < this.voices.length; i++) {
+      const v = this.voices[i];
+      if (!v.target && v.level < 0.000001) continue;
+      if (--v.frames <= 0) {
+        const motion = this.style.motion;
+        v.frames = Math.round((3 + Math.random() * 7) * sampleRate);
+        v.nextPan = (Math.random() - 0.5) * motion;
+        v.nextDrift = (Math.random() - 0.5) * 0.006 * motion;
+        v.nextColor = 0.04 + Math.random() * 0.28 * motion;
+      }
+      v.level += (v.target - v.level) * v.fade;
+      v.pan += (v.nextPan - v.pan) * this.glide;
+      v.drift += (v.nextDrift - v.drift) * this.glide;
+      v.color += (v.nextColor - v.color) * this.glide;
+      v.phase += v.step * (1 + v.drift);
+      if (v.phase >= tau) v.phase -= tau;
+      const tone = v.level * (Math.sin(v.phase) + v.color * Math.sin(2 * v.phase));
+      left += tone * (1 - v.pan);
+      right += tone * (1 + v.pan);
+    }
+    if (this.noteLevel) {
+      this.notePhase += this.noteStep;
+      if (this.notePhase >= tau) this.notePhase -= tau;
+      this.attack *= this.rise;
+      this.release *= this.decay;
+      const bell = this.noteLevel * (1 - this.attack) * Math.max(0, this.release - Math.exp(-7)) *
+        (Math.sin(this.notePhase) + 0.24 * this.release * Math.sin(3 * this.notePhase));
+      left += bell * (1 - this.notePan);
+      right += bell * (1 + this.notePan);
+    }
+
+    // Orthogonal feedback mixing with gain below unity keeps the tail stable.
+    const room = this.room;
+    const a = room[0].value, b = room[1].value, c = room[2].value, d = room[3].value;
+    room[0].push(left + 0.41 * (a + b + c + d));
+    room[1].push(right + 0.41 * (a - b + c - d));
+    room[2].push(0.41 * (a + b - c - d));
+    room[3].push(0.41 * (a - b - c + d));
+    this.left += this.blend * (left + 0.12 * (a + c));
+    this.right += this.blend * (right + 0.12 * (b + d));
   }
 }
 
@@ -66,10 +206,10 @@ class SoundMixer extends AudioWorkletProcessor {
   }
 
   // Keep generator state between render blocks, including across pauses.
-  constructor() {
+  constructor(options) {
     super();
     this.rain = new Rain();
-    this.pad = new AmbientPad();
+    this.pad = new AmbientPad(options.processorOptions?.evolution ?? 'gentle');
     // Leak below 20 Hz to prevent DC drift. Normalize the brown noise's
     // steady-state power across sample rates.
     this.brown = 0;
@@ -81,6 +221,10 @@ class SoundMixer extends AudioWorkletProcessor {
     this.remaining = Infinity;
     this.playing = false;
     this.port.onmessage = ({ data }) => {
+      if (data.evolution) {
+        this.pad.setMode(data.evolution);
+        return;
+      }
       this.playing = data.playing;
       if (!this.playing && !this.level) {
         this.port.postMessage({ stopped: true });
@@ -115,11 +259,18 @@ class SoundMixer extends AudioWorkletProcessor {
     return pink * 0.1;
   }
 
+  // Round off only the loudest peaks when multiple layers coincide.
+  limit(mix) {
+    if (Math.abs(mix) <= 0.8) return mix;
+    return Math.sign(mix) * (0.8 + 0.2 * Math.tanh((Math.abs(mix) - 0.8) * 5));
+  }
+
   // Count audio frames rather than wall time so background timer throttling
   // cannot delay the fade or consume listening time while paused.
   process(inputs, outputs, { pink, white, brown, rain, pad }) {
     if (!this.playing && !this.level) return true;
     const samples = outputs[0][0];
+    const right = outputs[0][1];
     const elapsedBefore = Math.floor(this.elapsed / sampleRate);
     const remainingBefore = Math.ceil(this.remaining / sampleRate);
     if (this.playing) this.elapsed += Math.min(samples.length, this.remaining);
@@ -138,7 +289,7 @@ class SoundMixer extends AudioWorkletProcessor {
         mix += this.brown * brownLevel;
       }
       if (rainLevel) mix += this.rain.sample() * rainLevel;
-      if (padLevel) mix += this.pad.sample() * padLevel;
+      if (padLevel) this.pad.sample();
 
       // Fade in over one second, fade out over the last ten, or pause in 80 ms.
       if (this.playing) {
@@ -147,11 +298,8 @@ class SoundMixer extends AudioWorkletProcessor {
       } else {
         this.level = Math.max(0, this.level - 1 / (0.08 * sampleRate));
       }
-      // Round off only the loudest peaks when multiple layers coincide.
-      if (Math.abs(mix) > 0.8) {
-        mix = Math.sign(mix) * (0.8 + 0.2 * Math.tanh((Math.abs(mix) - 0.8) * 5));
-      }
-      samples[i] = mix * this.level;
+      samples[i] = this.limit(padLevel ? mix + this.pad.left * padLevel : mix) * this.level;
+      right[i] = padLevel ? this.limit(mix + this.pad.right * padLevel) * this.level : samples[i];
       if (!this.level) {
         this.playing = false;
         if (!this.remaining) {

@@ -261,7 +261,10 @@
     #custom label { margin-right: auto; font-weight: 560; }
     #custom small { display: block; color: var(--muted); font-weight: 400; }
     #custom input { width: 6rem; }
-    #custom input, dialog input, .library select {
+    .evolution { display: flex; align-items: center; gap: .8rem; margin: .4rem 0 1.25rem; }
+    .evolution label { font-weight: 560; flex: 1; }
+    .evolution small { display: block; color: var(--muted); font-weight: 400; }
+    #custom input, dialog input, .library select, .evolution select {
       min-width: 0;
       padding: .65rem;
       font: inherit;
@@ -496,6 +499,15 @@
         <output for="pad">40%</output>
       </div>
     </div>
+    <div class="evolution">
+      <label for="evolution">Pad evolution<small id="character"></small></label>
+      <select id="evolution" aria-label="Pad evolution" aria-describedby="character">
+        <option value="still">Still</option>
+        <option value="gentle" selected>Gentle</option>
+        <option value="flowing">Flowing</option>
+        <option value="dreamlike">Dreamlike</option>
+      </select>
+    </div>
     <div class="row">
       <label for="volume">Master volume</label>
       <output for="volume" id="percent">25%</output>
@@ -666,6 +678,29 @@
       if (gain) gain.gain.setTargetAtTime(volume.valueAsNumber / 100, context.currentTime, 0.015);
     }
 
+    const evolution = document.querySelector('#evolution');
+    const characters = {
+      still: 'One sustained chord with slow swells.',
+      gentle: 'Slow chord changes and sparse, soft notes.',
+      flowing: 'More frequent chords and melodic notes.',
+      dreamlike: 'Brighter bells and wider stereo movement.',
+    };
+    function validEvolution(mode) {
+      return typeof mode === 'string' && Object.hasOwn(characters, mode);
+    }
+    if (validEvolution(preferences.pad?.evolution)) evolution.value = preferences.pad.evolution;
+
+    function updateEvolution() {
+      document.querySelector('#character').textContent = characters[evolution.value];
+      mixer?.port.postMessage({ evolution: evolution.value });
+    }
+    updateEvolution();
+    evolution.addEventListener('change', () => {
+      updateEvolution();
+      clearSharedMix();
+      syncPresets();
+    });
+
     const layers = Array.from(document.querySelectorAll('.layer'), row => {
       const enabled = row.querySelector('[type="checkbox"]');
       const slider = row.querySelector('[type="range"]');
@@ -725,6 +760,8 @@
       for (const { slider, enabled } of layers) {
         mix[slider.id] = { volume: slider.valueAsNumber, enabled: enabled.checked };
       }
+      // Keep the original file and link format for the default mode.
+      if (evolution.value !== 'gentle') mix.pad.evolution = evolution.value;
       return mix;
     }
 
@@ -737,7 +774,9 @@
         layers.every(({ slider }) => {
           const layer = entry.mix[slider.id];
           return typeof layer?.enabled === 'boolean' && Number.isInteger(layer.volume) &&
-            layer.volume >= 0 && layer.volume <= 100 && Object.keys(layer).length === 2;
+            layer.volume >= 0 && layer.volume <= 100 &&
+            (Object.keys(layer).length === 2 || (slider.id === 'pad' &&
+              Object.keys(layer).length === 3 && validEvolution(layer.evolution)));
         });
     }
 
@@ -775,15 +814,21 @@
         button.setAttribute('aria-pressed', String(matches));
       }
       // Custom presets also remember the positions of muted sliders.
-      const matches = ({ mix }) => layers.every(({ slider, enabled }) =>
-        mix[slider.id].enabled === enabled.checked && mix[slider.id].volume === slider.valueAsNumber
-      );
+      const matches = ({ mix }) => (mix.pad.evolution ?? 'gentle') === evolution.value &&
+        layers.every(({ slider, enabled }) =>
+          mix[slider.id].enabled === enabled.checked && mix[slider.id].volume === slider.valueAsNumber
+        );
       const selected = library.find(entry => entry.name === savedPresets.value);
       if (!selected || !matches(selected)) savedPresets.value = library.find(matches)?.name ?? '';
       deletePreset.disabled = !savedPresets.value;
     }
 
-    function applyMix(mix, shared = false) {
+    function applyMix(mix, { shared = false, builtIn = false } = {}) {
+      const mode = mix.pad?.evolution ?? 'gentle';
+      if (!builtIn && mode !== evolution.value) {
+        evolution.value = mode;
+        updateEvolution();
+      }
       for (const { slider, enabled, update } of layers) {
         const layer = mix[slider.id];
         enabled.checked = layer?.enabled ?? false;
@@ -803,7 +848,7 @@
       for (const [id, volume] of Object.entries(mixes[button.value])) {
         mix[id] = { volume, enabled: true };
       }
-      button.addEventListener('click', () => applyMix(mix));
+      button.addEventListener('click', () => applyMix(mix, { builtIn: true }));
     }
     document.querySelector('.layers').addEventListener('input', () => {
       clearSharedMix();
@@ -842,6 +887,7 @@
       for (const { slider, enabled } of layers) {
         params.set(slider.id, (enabled.checked ? '' : 'm') + slider.value);
       }
+      if (evolution.value !== 'gentle') params.set('evolution', evolution.value);
       const url = new URL(location.href);
       url.search = '';
       url.hash = params.toString();
@@ -888,12 +934,15 @@
         const muted = value.startsWith('m');
         mix[slider.id] = { enabled: !muted, volume: Number(muted ? value.slice(1) : value) };
       }
-      if (params.get('mix') !== '1' || params.size !== layers.length + 2 || !validPreset({ name, mix })) {
+      const hasMode = params.has('evolution');
+      if (hasMode && mix.pad) mix.pad.evolution = params.get('evolution');
+      if (params.get('mix') !== '1' || params.size !== layers.length + 2 + Number(hasMode) ||
+          !validPreset({ name, mix })) {
         sharedMix.textContent = 'Invalid preset link. Your mix has not changed.';
         return;
       }
       sharedName = name;
-      applyMix(mix, true);
+      applyMix(mix, { shared: true });
       sharedMix.textContent = `Shared preset: ${name}. Choose Save preset to keep it.`;
     }
 
@@ -908,6 +957,7 @@
     });
 
     function sameMix(a, b) {
+      if ((a.pad.evolution ?? 'gentle') !== (b.pad.evolution ?? 'gentle')) return false;
       return layers.every(({ slider: { id } }) =>
         a[id].enabled === b[id].enabled && a[id].volume === b[id].volume
       );
@@ -1079,7 +1129,11 @@
         context.onstatechange = syncMotion;
         await context.resume();
         await context.audioWorklet.addModule('./processor.js');
-        mixer = new AudioWorkletNode(context, 'sound-mixer', { numberOfInputs: 0, outputChannelCount: [1] });
+        mixer = new AudioWorkletNode(context, 'sound-mixer', {
+          numberOfInputs: 0,
+          outputChannelCount: [2],
+          processorOptions: { evolution: evolution.value },
+        });
         mixer.onprocessorerror = audioFailed;
         mixer.port.onmessage = ({ data }) => {
           if (data.elapsed !== undefined) {
