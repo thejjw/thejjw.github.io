@@ -34,7 +34,7 @@
   "devDependencies": {
     "@arifszn/blog-js": "^2.0.6",
     "@playwright/test": "^1.65.1",
-    "@tailwindcss/postcss": "^4.1.11",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@typescript-eslint/eslint-plugin": "^7.8.0",
@@ -55,7 +55,7 @@
     "tailwindcss": "^4.1.11",
     "typescript": "^5.8.3",
     "vail": "^1.0.3",
-    "vite": "^7.3.8",
+    "vite": "^8.4.6",
     "vite-plugin-html": "^3.2.2",
     "vite-plugin-pwa": "^1.0.1"
   },
