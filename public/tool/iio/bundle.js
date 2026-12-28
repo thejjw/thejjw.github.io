@@ -137,7 +137,7 @@ function init () {
 
   // Register a protocol handler for "magnet:" (will prompt the user)
   if ('registerProtocolHandler' in navigator) {
-    navigator.registerProtocolHandler('magnet', window.location.origin + '#%s', 'Instant.io')
+    navigator.registerProtocolHandler('magnet', window.location.origin + window.location.pathname + '#%s', 'Instant.io')
   }
 
   // Register a service worker

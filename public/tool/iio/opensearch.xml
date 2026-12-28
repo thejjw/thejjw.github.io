@@ -5,5 +5,5 @@
   <Description>Download from Instant.io (use magnet link)</Description>
   <InputEncoding>UTF-8</InputEncoding>
   <Url method="get" type="text/html"
-      template="https://instant.io/#{searchTerms}"/>
+      template="https://jjw.is-a.dev/tool/iio/iio.html#{searchTerms}"/>
 </OpenSearchDescription>
