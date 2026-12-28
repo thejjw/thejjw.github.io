@@ -1066,10 +1066,25 @@
       mergePresets(data);
     });
 
+    function suggestPresetName() {
+      const today = new Date();
+      const month = String(today.getMonth() + 1).padStart(2, '0');
+      const day = String(today.getDate()).padStart(2, '0');
+      const pick = words => words[Math.floor(Math.random() * words.length)];
+      const mood = pick(['Quiet', 'Misty', 'Golden', 'Silver', 'Soft', 'Moonlit', 'Amber', 'Hazy']);
+      const place = pick(['Cove', 'Lake', 'Grove', 'Forest', 'Shore', 'Valley', 'Meadow', 'Bay']);
+      const base = `${today.getFullYear()}-${month}-${day} ${mood} ${place}`;
+      const taken = new Set(library.map(entry => entry.name.toLowerCase()));
+      let name = base;
+      for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} ${n}`;
+      return name;
+    }
+
     savePreset.addEventListener('click', () => {
-      presetName.value = sharedName;
+      presetName.value = sharedName || suggestPresetName();
       saveError.textContent = '';
       presetDialog.showModal();
+      presetName.select();
     });
     document.querySelector('#cancel').addEventListener('click', () => presetDialog.close());
     document.querySelector('#preset-form').addEventListener('submit', event => {
