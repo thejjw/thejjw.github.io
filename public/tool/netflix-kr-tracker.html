@@ -555,19 +555,27 @@
       candidateCount: document.getElementById("candidateCount")
     };
 
-    /** Fetches and normalizes the active snapshot from the configured Worker. */
+    let activeRequest;
+
+    /** Fetch only for the current tab; stale responses must not update its UI. */
     async function loadSnapshot(forceReload) {
-      if (state.snapshots[state.mode] && !forceReload) {
+      activeRequest?.abort();
+      const mode = state.mode;
+      state.error = "";
+      if (state.snapshots[mode] && !forceReload) {
+        state.loading = false;
         render();
         return;
       }
 
+      activeRequest = new AbortController();
+      const { signal } = activeRequest;
       state.loading = true;
-      state.error = "";
       renderShell();
 
       try {
-        const response = await fetch(WORKER_BASE_URL + ENDPOINTS[state.mode], {
+        const response = await fetch(WORKER_BASE_URL + ENDPOINTS[mode], {
+          signal,
           headers: { "Accept": "application/json" },
           cache: forceReload ? "reload" : "default"
         });
@@ -577,12 +585,14 @@
         }
 
         const snapshot = await response.json();
-        state.snapshots[state.mode] = normalizeSnapshot(snapshot);
+        if (!signal.aborted) state.snapshots[mode] = normalizeSnapshot(snapshot);
       } catch (error) {
-        state.error = error && error.message ? error.message : String(error);
+        if (!signal.aborted) state.error = error.message || String(error);
       } finally {
-        state.loading = false;
-        render();
+        if (!signal.aborted) {
+          state.loading = false;
+          render();
+        }
       }
     }
 
@@ -896,7 +906,5 @@
 
     loadSnapshot(false);
   </script>
-  <!-- PageAgent Evaluation Demo Script -->
-  <script src="https://cdn.jsdelivr.net/npm/page-agent@latest/dist/iife/page-agent.demo.js?lang=en-US" crossorigin="anonymous"></script>
 </body>
 </html>
