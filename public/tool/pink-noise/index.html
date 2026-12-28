@@ -130,13 +130,46 @@
     .layers { margin-bottom: 1.25rem; }
     .layer {
       display: grid;
-      grid-template-columns: 10rem minmax(0, 1fr) 3rem;
+      grid-template-columns: 11rem minmax(0, 1fr) 3rem;
       gap: .9rem;
       align-items: center;
       font-weight: 560;
     }
     .layer label { display: flex; align-items: center; gap: .65rem; min-height: 3rem; cursor: pointer; }
     .layer output { text-align: right; }
+    .sound { position: relative; display: flex; align-items: center; }
+    .info {
+      min-width: 1.75rem;
+      min-height: 2.5rem;
+      padding: 0;
+      background: transparent;
+      color: var(--muted);
+      border-radius: .5rem;
+    }
+    .info::before {
+      content: "i";
+      border: 1.5px solid;
+      border-radius: 50%;
+      width: .95rem;
+      font: 650 .75rem/.95rem Figtree, sans-serif;
+    }
+    .info:hover, .info:focus-visible { background: transparent; color: var(--pink); }
+    [role="tooltip"] {
+      position: absolute;
+      bottom: calc(50% + 1rem);
+      left: 0;
+      z-index: 1;
+      width: min(19rem, 90vw);
+      padding: .85rem 1rem;
+      border: 1px solid #685461;
+      border-radius: .8rem;
+      color: #fff5f6;
+      background: #332b37;
+      box-shadow: 0 .4rem 1rem #0005;
+      font-size: .95rem;
+      font-weight: 450;
+    }
+    [role="tooltip"].below { top: calc(50% + 1rem); bottom: auto; }
     .layer input[type="checkbox"] {
       appearance: none;
       width: 2.25rem;
@@ -202,7 +235,7 @@
       .views span { padding: 0 .55rem; }
       .clock { margin: .65rem 0; }
       .clock strong { font-size: clamp(1rem, 5vw, 1.25rem); }
-      .layer { grid-template-columns: 8.75rem minmax(0, 1fr) 2.7rem; gap: .45rem; font-size: .95rem; }
+      .layer { grid-template-columns: 10rem minmax(0, 1fr) 2.7rem; gap: .35rem; font-size: .95rem; }
       .layer label { gap: .45rem; }
     }
   </style>
@@ -328,17 +361,35 @@
     </div>
     <div class="layers" role="group" aria-label="Sound layers">
       <div class="layer">
-        <label><input type="checkbox" role="switch" checked>Pink noise</label>
+        <div class="sound">
+          <label><input type="checkbox" role="switch" checked>Pink noise</label>
+          <div class="hint">
+            <button class="info" type="button" aria-label="About pink noise" aria-describedby="pink-tip"></button>
+            <div role="tooltip" id="pink-tip" hidden>Pink noise has equal energy in each octave. It sounds softer than white noise, like steady rain. Try it at bedtime to soften sudden sounds.</div>
+          </div>
+        </div>
         <input type="range" id="pink" aria-label="Pink noise volume" value="100">
         <output for="pink">100%</output>
       </div>
       <div class="layer">
-        <label><input type="checkbox" role="switch">White noise</label>
+        <div class="sound">
+          <label><input type="checkbox" role="switch">White noise</label>
+          <div class="hint">
+            <button class="info" type="button" aria-label="About white noise" aria-describedby="white-tip"></button>
+            <div role="tooltip" id="white-tip" hidden>White noise has equal power per hertz. Its bright, steady hiss can help mask nearby conversations while you study.</div>
+          </div>
+        </div>
         <input type="range" id="white" aria-label="White noise volume" value="40">
         <output for="white">40%</output>
       </div>
       <div class="layer">
-        <label><input type="checkbox" role="switch">Brown noise</label>
+        <div class="sound">
+          <label><input type="checkbox" role="switch">Brown noise</label>
+          <div class="hint">
+            <button class="info" type="button" aria-label="About brown noise" aria-describedby="brown-tip"></button>
+            <div role="tooltip" id="brown-tip" hidden>Brown noise emphasizes bass more than pink noise. Try its deep, surf-like rumble for reading or relaxing if higher pitches distract you.</div>
+          </div>
+        </div>
         <input type="range" id="brown" aria-label="Brown noise volume" value="60">
         <output for="brown">60%</output>
       </div>
@@ -420,6 +471,44 @@
         landscapeDrawn = true;
       }
     }
+
+    // Keep the tip open when the pointer moves from its button onto the text.
+    let openHint;
+    function showHint(hint) {
+      if (openHint === hint) return;
+      if (openHint) openHint.querySelector('[role="tooltip"]').hidden = true;
+      openHint = hint;
+      if (!hint) return;
+      const tip = hint.querySelector('[role="tooltip"]');
+      tip.hidden = false;
+      tip.classList.remove('below');
+      if (tip.getBoundingClientRect().top < 0) tip.classList.add('below');
+    }
+
+    for (const hint of document.querySelectorAll('.hint')) {
+      const button = hint.querySelector('button');
+      hint.addEventListener('pointerenter', event => {
+        if (event.pointerType === 'mouse') showHint(hint);
+      });
+      hint.addEventListener('pointerleave', event => {
+        if (event.pointerType === 'mouse' && openHint === hint && !button.matches(':focus-visible')) showHint();
+      });
+      button.addEventListener('focus', () => {
+        if (button.matches(':focus-visible')) showHint(hint);
+      });
+      button.addEventListener('blur', () => {
+        if (openHint === hint) showHint();
+      });
+      button.addEventListener('click', event => {
+        showHint(event.pointerType === 'touch' && openHint === hint ? null : hint);
+      });
+    }
+    document.addEventListener('pointerdown', event => {
+      if (openHint && !openHint.contains(event.target)) showHint();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') showHint();
+    });
 
     const preferences = loadPreferences();
     if (preferences.view === 'landscape') landscape.checked = true;
