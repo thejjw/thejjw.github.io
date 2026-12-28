@@ -217,8 +217,9 @@
       .presets svg { display: none; }
       .presets button { font-size: .95rem; }
     }
-    .library, .actions { display: flex; gap: .5rem; }
+    .library, .picker, .actions { display: flex; gap: .5rem; }
     .library { margin-bottom: .75rem; }
+    .picker { flex: 1; min-width: 0; }
     .library select { flex: 1; text-overflow: ellipsis; }
     .library button, .actions button {
       min-width: 0;
@@ -230,7 +231,7 @@
     .library button, #cancel { color: var(--pink); background: #27222c; }
     .library button:hover, #cancel:hover { background: #412934; }
     .library :disabled { opacity: .6; cursor: default; }
-    #delete-preset { width: 2.75rem; padding: 0; }
+    #delete-preset { flex: 0 0 2.75rem; padding: 0; }
     #delete-preset svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
     select:focus-visible { outline: 3px solid white; outline-offset: 3px; }
     dialog {
@@ -249,6 +250,12 @@
     .actions button { padding-inline: 1.25rem; }
     .preset-error { color: var(--pink); margin-bottom: .5rem; }
     .preset-error:empty { margin: 0; }
+    #import-status:not(:empty) { margin-bottom: .75rem; }
+    @media (max-width: 38rem) {
+      .library { flex-wrap: wrap; }
+      .picker { flex-basis: 100%; }
+      .library > button { flex: 1; padding-inline: .25rem; font-size: .95rem; }
+    }
     #custom { display: flex; align-items: center; gap: .6rem; margin-top: .75rem; }
     #custom label { margin-right: auto; font-weight: 560; }
     #custom small { display: block; color: var(--muted); font-weight: 400; }
@@ -270,7 +277,7 @@
     @media (max-width: 32rem) {
       .options { grid-template-columns: repeat(3, 1fr); }
       .library { gap: .35rem; }
-      .library select, #save-preset { padding-inline: .45rem; }
+      .library select { padding-inline: .45rem; }
       #custom input { width: 5rem; padding-inline: .4rem; }
       #custom button { padding-inline: .75rem; white-space: nowrap; }
       button { min-width: 6.4rem; min-height: 3rem; gap: .35rem; font-size: 1rem; }
@@ -425,17 +432,22 @@
       </button>
     </div>
     <div class="library">
-      <select id="saved-presets" aria-label="My presets">
-        <option value="" disabled selected>My presets</option>
-      </select>
-      <button id="delete-preset" type="button" aria-label="Delete selected preset" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>
-        </svg>
-      </button>
+      <div class="picker">
+        <select id="saved-presets" aria-label="My presets">
+          <option value="" disabled selected>My presets</option>
+        </select>
+        <button id="delete-preset" type="button" aria-label="Delete selected preset" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/>
+          </svg>
+        </button>
+      </div>
       <button id="save-preset" type="button" aria-haspopup="dialog">Save preset</button>
+      <button id="import-presets" type="button">Import</button>
+      <button id="export-presets" type="button" disabled>Export all</button>
     </div>
     <p id="library-error" class="preset-error" role="alert"></p>
+    <p id="import-status" role="status"></p>
     <div class="layers" role="group" aria-label="Sound layers">
       <div class="layer">
         <div class="sound">
@@ -504,6 +516,7 @@
     </form>
     <p id="note">Plays until you pause it.</p>
   </main>
+  <input id="preset-file" type="file" accept=".json,application/json" hidden>
   <dialog id="preset-dialog" aria-labelledby="preset-title">
     <form id="preset-form">
       <h2 id="preset-title">Save preset</h2>
@@ -686,6 +699,10 @@
     const presetName = document.querySelector('#preset-name');
     const saveError = document.querySelector('#save-error');
     const libraryError = document.querySelector('#library-error');
+    const exportPresets = document.querySelector('#export-presets');
+    const importPresets = document.querySelector('#import-presets');
+    const presetFile = document.querySelector('#preset-file');
+    const importStatus = document.querySelector('#import-status');
 
     function captureLayers() {
       const mix = {};
@@ -695,15 +712,22 @@
       return mix;
     }
 
+    function validPreset(entry) {
+      const name = entry?.name;
+      return typeof name === 'string' && name.length > 0 && name.length <= presetName.maxLength &&
+        name === name.trim() && !Object.hasOwn(mixes, name.toLowerCase()) &&
+        Object.keys(entry).length === 2 && entry.mix && typeof entry.mix === 'object' &&
+        Object.keys(entry.mix).length === layers.length &&
+        layers.every(({ slider }) => {
+          const layer = entry.mix[slider.id];
+          return typeof layer?.enabled === 'boolean' && Number.isInteger(layer.volume) &&
+            layer.volume >= 0 && layer.volume <= 100 && Object.keys(layer).length === 2;
+        });
+    }
+
     function loadPresets() {
       const saved = readStorage(presetsKey);
-      if (!Array.isArray(saved)) return [];
-      return saved.filter(entry => typeof entry?.name === 'string' && entry.name.trim() &&
-        layers.every(({ slider }) => {
-          const layer = entry.mix?.[slider.id];
-          return typeof layer?.enabled === 'boolean' && Number.isInteger(layer.volume) &&
-            layer.volume >= 0 && layer.volume <= 100;
-        }));
+      return Array.isArray(saved) ? saved.filter(validPreset) : [];
     }
 
     let library = loadPresets();
@@ -712,9 +736,18 @@
       savedPresets.options.length = 1;
       for (const { name } of library) savedPresets.add(new Option(name, name));
       savedPresets.disabled = !library.length;
+      exportPresets.disabled = !library.length;
+      importStatus.textContent = '';
       savedPresets.value = selected;
       syncPresets();
     }
+
+    window.addEventListener('storage', event => {
+      if (event.key === presetsKey || event.key === null) {
+        library = loadPresets();
+        renderPresets(savedPresets.value);
+      }
+    });
 
     // Derive the highlight from the audible mix, including after a reload.
     function syncPresets() {
@@ -772,6 +805,86 @@
       libraryError.textContent = '';
       return true;
     }
+
+    exportPresets.addEventListener('click', () => {
+      const json = JSON.stringify({ version: 1, presets: library }, null, 2);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      link.download = 'sound-mixer-presets.json';
+      link.click();
+      // Allow the browser to start the download before releasing the URL.
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    });
+
+    function sameMix(a, b) {
+      return layers.every(({ slider: { id } }) =>
+        a[id].enabled === b[id].enabled && a[id].volume === b[id].volume
+      );
+    }
+
+    // Validate the entire file before merging. Canceling a replacement leaves
+    // the library untouched, including any new names in the same file.
+    function mergePresets(data) {
+      const incoming = data?.presets;
+      if (data?.version !== 1 || !Array.isArray(incoming) || !incoming.length ||
+          !incoming.every(validPreset)) {
+        libraryError.textContent = 'Choose a valid JSON file exported by this sound mixer.';
+        return;
+      }
+      const names = new Set(incoming.map(entry => entry.name.toLowerCase()));
+      if (names.size !== incoming.length) {
+        libraryError.textContent = 'The file contains duplicate preset names. No presets were imported.';
+        return;
+      }
+
+      const next = new Map(loadPresets().map(entry => [entry.name.toLowerCase(), entry]));
+      const conflicts = [];
+      let added = 0;
+      for (const entry of incoming) {
+        const key = entry.name.toLowerCase();
+        const previous = next.get(key);
+        if (previous) {
+          if (sameMix(previous.mix, entry.mix)) continue;
+          conflicts.push(previous.name);
+        } else {
+          added++;
+        }
+        next.set(key, entry);
+      }
+      if (!added && !conflicts.length) {
+        importStatus.textContent = 'All presets in this file are already saved.';
+        return;
+      }
+      if (conflicts.length) {
+        const question = conflicts.length === 1 ? 'Replace this saved preset?' : `Replace ${conflicts.length} saved presets?`;
+        if (!confirm(`${question}\n${conflicts.join(', ')}\n\nCancel to skip the entire import.`)) return;
+      }
+      if (storePresets([...next.values()], savedPresets.value, libraryError)) {
+        importStatus.textContent = `Import complete: ${added} added, ${conflicts.length} replaced.`;
+      }
+    }
+
+    importPresets.addEventListener('click', () => presetFile.click());
+    presetFile.addEventListener('change', async () => {
+      const [file] = presetFile.files;
+      if (!file) return;
+      presetFile.value = '';
+      libraryError.textContent = '';
+      importStatus.textContent = '';
+      if (file.size > 16 * 1024 * 1024) {
+        libraryError.textContent = 'Choose a preset file of 16 MB or less.';
+        return;
+      }
+      let data;
+      try {
+        data = JSON.parse(await file.text());
+      } catch (error) {
+        if (!(error instanceof SyntaxError || error instanceof DOMException)) throw error;
+        libraryError.textContent = 'Could not read the file. Choose a sound mixer JSON export.';
+        return;
+      }
+      mergePresets(data);
+    });
 
     savePreset.addEventListener('click', () => {
       presetName.value = '';
