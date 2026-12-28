@@ -20,11 +20,12 @@ const LazyImage: React.FC<{
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setLoading(true);
     const imageToLoad = new Image();
+    imageToLoad.onload = imageToLoad.onerror = () => setLoading(false);
     imageToLoad.src = src;
-
-    imageToLoad.onload = () => {
-      setLoading(false);
+    return () => {
+      imageToLoad.onload = imageToLoad.onerror = null;
     };
   }, [src]);
 

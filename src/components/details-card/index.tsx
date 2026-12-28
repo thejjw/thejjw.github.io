@@ -20,7 +20,7 @@ import {
 } from 'react-icons/fa';
 import { FaSquareThreads } from 'react-icons/fa6';
 import { MdLocationOn } from 'react-icons/md';
-import { RiMailFill, RiPhoneFill } from 'react-icons/ri'; // RiDiscordFill, 
+import { RiMailFill, RiPhoneFill } from 'react-icons/ri'; // RiDiscordFill,
 import { SiResearchgate, SiX, SiUdemy } from 'react-icons/si';
 import { Profile } from '../../interfaces/profile';
 import {
@@ -362,11 +362,17 @@ const DetailsCard = ({ profile, loading, social, github }: Props) => {
               {/* Disqus message button as last item */}
               <div className="flex justify-start py-2 px-1 items-center">
                 <div className="flex-grow font-medium gap-2 flex items-center my-1">
-                 ☎️ Leave me a message:
+                  ☎️ Leave me a message:
                 </div>
                 <button
                   className="btn btn-outline btn-primary ml-3"
-                  onClick={() => window.open('/disqus.html', 'disqus', 'width=600,height=800')}
+                  onClick={() =>
+                    window.open(
+                      '/disqus.html',
+                      'disqus',
+                      'width=600,height=800',
+                    )
+                  }
                 >
                   Open Disqus
                 </button>

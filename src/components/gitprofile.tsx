@@ -46,12 +46,16 @@ const GitProfile = ({ config }: { config: Config }) => {
   const [githubProjects, setGithubProjects] = useState<GithubProject[]>([]);
   const [agentLoaded, setAgentLoaded] = useState<boolean>(false);
 
-  // Initial check for URL query parameter on mount
+  const [projectsFailed, setProjectsFailed] = useState(false);
+
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('agent') === 'true') {
-      setAgentLoaded(true);
-    }
+    const syncAgent = () =>
+      setAgentLoaded(
+        new URLSearchParams(window.location.search).get('agent') === 'true',
+      );
+    syncAgent();
+    window.addEventListener('popstate', syncAgent);
+    return () => window.removeEventListener('popstate', syncAgent);
   }, []);
 
   // React to toggle state changes
@@ -64,17 +68,19 @@ const GitProfile = ({ config }: { config: Config }) => {
       script.src = `https://cdn.jsdelivr.net/npm/page-agent@latest/dist/iife/page-agent.demo.js?lang=en-US&t=${Date.now()}`;
       script.crossOrigin = 'anonymous';
       script.async = true;
+      const dispose = () => {
+        const win = window as Window & { pageAgent?: { dispose?: () => void } };
+        win.pageAgent?.dispose?.();
+        delete win.pageAgent;
+      };
+      // Removing a script doesn't cancel an in-flight download.
+      script.onload = () => {
+        if (!document.getElementById(script.id)) dispose();
+      };
       document.body.appendChild(script);
-
       return () => {
         script.remove();
-        const win = window as any;
-        if (win.pageAgent) {
-          if (typeof win.pageAgent.dispose === 'function') {
-            win.pageAgent.dispose();
-          }
-          win.pageAgent = null;
-        }
+        dispose();
       };
     }
   }, [agentLoaded]);
@@ -164,7 +170,12 @@ const GitProfile = ({ config }: { config: Config }) => {
         return;
       }
 
-      setGithubProjects(await getGithubProjects(data.public_repos));
+      try {
+        setGithubProjects(await getGithubProjects(data.public_repos));
+        setProjectsFailed(false);
+      } catch {
+        setProjectsFailed(true);
+      }
     } catch (error) {
       handleError(error as AxiosError | Error);
     } finally {
@@ -194,32 +205,20 @@ const GitProfile = ({ config }: { config: Config }) => {
   const handleError = (error: AxiosError | Error): void => {
     console.error('Error:', error);
 
-    if (error instanceof AxiosError) {
-      try {
-        const reset = formatDistance(
-          new Date(error.response?.headers?.['x-ratelimit-reset'] * 1000),
-          new Date(),
-          { addSuffix: true },
-        );
-
-        if (typeof error.response?.status === 'number') {
-          switch (error.response.status) {
-            case 403:
-              setError(setTooManyRequestError(reset));
-              break;
-            case 404:
-              setError(INVALID_GITHUB_USERNAME_ERROR);
-              break;
-            default:
-              setError(GENERIC_ERROR);
-              break;
-          }
-        } else {
-          setError(GENERIC_ERROR);
-        }
-      } catch (innerError) {
-        setError(GENERIC_ERROR);
-      }
+    const response = error instanceof AxiosError ? error.response : undefined;
+    if (response?.status === 404) {
+      setError(INVALID_GITHUB_USERNAME_ERROR);
+    } else if (response?.status === 403 || response?.status === 429) {
+      const reset = new Date(
+        Number(response.headers['x-ratelimit-reset']) * 1000,
+      );
+      setError(
+        setTooManyRequestError(
+          reset.getTime() > Date.now()
+            ? formatDistance(reset, new Date(), { addSuffix: true })
+            : '',
+        ),
+      );
     } else {
       setError(GENERIC_ERROR);
     }
@@ -248,60 +247,64 @@ const GitProfile = ({ config }: { config: Config }) => {
           subTitle={error.subTitle}
         />
       ) : (
-        <>
-          <div className={`p-4 lg:p-10 min-h-full ${BG_COLOR}`}>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 rounded-box">
-              <div className="col-span-1">
-                <div className="grid grid-cols-1 gap-6">
-                  {!sanitizedConfig.themeConfig.disableSwitch && (
-                    <ThemeChanger
-                      theme={theme}
-                      setTheme={setTheme}
-                      loading={loading}
-                      themeConfig={sanitizedConfig.themeConfig}
-                    />
-                  )}
-                  <AvatarCard
-                    profile={profile}
+        <div className={`p-4 lg:p-10 min-h-full ${BG_COLOR}`}>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 rounded-box">
+            <div className="col-span-1">
+              <div className="grid grid-cols-1 gap-6">
+                {!sanitizedConfig.themeConfig.disableSwitch && (
+                  <ThemeChanger
+                    theme={theme}
+                    setTheme={setTheme}
                     loading={loading}
-                    avatarRing={sanitizedConfig.themeConfig.displayAvatarRing}
-                    resumeFileUrl={sanitizedConfig.resume.fileUrl}
+                    themeConfig={sanitizedConfig.themeConfig}
                   />
-                  <DetailsCard
-                    profile={profile}
+                )}
+                <AvatarCard
+                  profile={profile}
+                  loading={loading}
+                  avatarRing={sanitizedConfig.themeConfig.displayAvatarRing}
+                  resumeFileUrl={sanitizedConfig.resume.fileUrl}
+                />
+                <DetailsCard
+                  profile={profile}
+                  loading={loading}
+                  github={sanitizedConfig.github}
+                  social={sanitizedConfig.social}
+                />
+                {sanitizedConfig.skills.length !== 0 && (
+                  <SkillCard
                     loading={loading}
-                    github={sanitizedConfig.github}
-                    social={sanitizedConfig.social}
+                    skills={sanitizedConfig.skills}
                   />
-                  {sanitizedConfig.skills.length !== 0 && (
-                    <SkillCard
-                      loading={loading}
-                      skills={sanitizedConfig.skills}
-                    />
-                  )}
-                  {sanitizedConfig.experiences.length !== 0 && (
-                    <ExperienceCard
-                      loading={loading}
-                      experiences={sanitizedConfig.experiences}
-                    />
-                  )}
-                  {sanitizedConfig.certifications.length !== 0 && (
-                    <CertificationCard
-                      loading={loading}
-                      certifications={sanitizedConfig.certifications}
-                    />
-                  )}
-                  {sanitizedConfig.educations.length !== 0 && (
-                    <EducationCard
-                      loading={loading}
-                      educations={sanitizedConfig.educations}
-                    />
-                  )}
-                </div>
+                )}
+                {sanitizedConfig.experiences.length !== 0 && (
+                  <ExperienceCard
+                    loading={loading}
+                    experiences={sanitizedConfig.experiences}
+                  />
+                )}
+                {sanitizedConfig.certifications.length !== 0 && (
+                  <CertificationCard
+                    loading={loading}
+                    certifications={sanitizedConfig.certifications}
+                  />
+                )}
+                {sanitizedConfig.educations.length !== 0 && (
+                  <EducationCard
+                    loading={loading}
+                    educations={sanitizedConfig.educations}
+                  />
+                )}
               </div>
-              <div className="lg:col-span-2 col-span-1">
-                <div className="grid grid-cols-1 gap-6">
-                  {sanitizedConfig.projects.github.display && (
+            </div>
+            <div className="lg:col-span-2 col-span-1">
+              <div className="grid grid-cols-1 gap-6">
+                {projectsFailed ? (
+                  <p role="status">
+                    GitHub projects are temporarily unavailable.
+                  </p>
+                ) : (
+                  sanitizedConfig.projects.github.display && (
                     <GithubProjectCard
                       header={sanitizedConfig.projects.github.header}
                       limit={sanitizedConfig.projects.github.automatic.limit}
@@ -309,44 +312,45 @@ const GitProfile = ({ config }: { config: Config }) => {
                       loading={loading}
                       googleAnalyticsId={sanitizedConfig.googleAnalytics.id}
                     />
-                  )}
-                  {sanitizedConfig.publications.length !== 0 && (
-                    <PublicationCard
-                      loading={loading}
-                      publications={sanitizedConfig.publications}
-                    />
-                  )}
-                  {sanitizedConfig.projects.external.projects.length !== 0 && (
-                    <ExternalProjectCard
-                      loading={loading}
-                      header={sanitizedConfig.projects.external.header}
-                      externalProjects={
-                        sanitizedConfig.projects.external.projects
-                      }
-                      googleAnalyticId={sanitizedConfig.googleAnalytics.id}
-                    />
-                  )}
-                  {sanitizedConfig.blog.display && (
-                    <BlogCard
-                      loading={loading}
-                      googleAnalyticsId={sanitizedConfig.googleAnalytics.id}
-                      blog={sanitizedConfig.blog}
-                    />
-                  )}
-                </div>
+                  )
+                )}
+                {sanitizedConfig.publications.length !== 0 && (
+                  <PublicationCard
+                    loading={loading}
+                    publications={sanitizedConfig.publications}
+                  />
+                )}
+                {sanitizedConfig.projects.external.projects.length !== 0 && (
+                  <ExternalProjectCard
+                    loading={loading}
+                    header={sanitizedConfig.projects.external.header}
+                    externalProjects={
+                      sanitizedConfig.projects.external.projects
+                    }
+                    googleAnalyticId={sanitizedConfig.googleAnalytics.id}
+                  />
+                )}
+                {sanitizedConfig.blog.display && (
+                  <BlogCard
+                    loading={loading}
+                    googleAnalyticsId={sanitizedConfig.googleAnalytics.id}
+                    blog={sanitizedConfig.blog}
+                  />
+                )}
               </div>
             </div>
           </div>
-          {sanitizedConfig.footer && (
-            <footer
-              className={`p-4 footer ${BG_COLOR} text-base-content footer-center`}
-            >
-              <div className="card card-sm bg-base-100 shadow-sm">
-                <Footer content={sanitizedConfig.footer} loading={loading} />
-              </div>
-            </footer>
-          )}
-        </>
+        </div>
+      )}
+      {/* Local tools remain available while GitHub loads or is unavailable. */}
+      {sanitizedConfig.footer && (
+        <footer
+          className={`p-4 footer ${BG_COLOR} text-base-content footer-center`}
+        >
+          <div className="card card-sm bg-base-100 shadow-sm">
+            <Footer content={sanitizedConfig.footer} />
+          </div>
+        </footer>
       )}
     </div>
   );

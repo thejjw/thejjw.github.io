@@ -139,14 +139,14 @@ export const getInitialTheme = (themeConfig: SanitizedThemeConfig): string => {
     return themeConfig.defaultTheme;
   }
 
-  if (
-    typeof window !== 'undefined' &&
-    localStorage.getItem(LOCAL_STORAGE_KEY_NAME) !== null
-  ) {
-    const savedTheme = localStorage.getItem(LOCAL_STORAGE_KEY_NAME);
-
-    if (savedTheme && themeConfig.themes.includes(savedTheme)) {
-      return savedTheme;
+  if (typeof window !== 'undefined') {
+    try {
+      const savedTheme = localStorage.getItem(LOCAL_STORAGE_KEY_NAME);
+      if (savedTheme && themeConfig.themes.includes(savedTheme))
+        return savedTheme;
+    } catch (error) {
+      // Storage may be disabled even when the page can otherwise load.
+      if (!(error instanceof DOMException)) throw error;
     }
   }
 

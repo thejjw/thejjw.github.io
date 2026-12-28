@@ -31,7 +31,7 @@ export const setTooManyRequestError = (resetTime: string): CustomError => {
         >
           rate limit
         </a>
-        ! Try again later{` ${resetTime}`}.
+        ! Try again {resetTime || 'later'}.
       </p>
     ),
   };

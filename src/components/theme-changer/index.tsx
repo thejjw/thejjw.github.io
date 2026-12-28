@@ -31,12 +31,13 @@ const ThemeChanger = ({
   ) => {
     e.preventDefault();
 
-    document.querySelector('html')?.setAttribute('data-theme', selectedTheme);
-
-    typeof window !== 'undefined' &&
-      localStorage.setItem(LOCAL_STORAGE_KEY_NAME, selectedTheme);
-
     setTheme(selectedTheme);
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY_NAME, selectedTheme);
+    } catch (error) {
+      // Keep the selected theme for this visit when storage is unavailable.
+      if (!(error instanceof DOMException)) throw error;
+    }
   };
 
   return (
