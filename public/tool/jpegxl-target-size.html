@@ -745,13 +745,37 @@
             showStatus('Input cleared.', 'info');
         }
 
+        let loadingImage = false;
+
+        function lockInput(locked) {
+            selectFileBtn.disabled = clearBtn.disabled = fileInput.disabled = locked;
+            legacyJpegCheckbox.disabled = locked;
+        }
+
         async function readFile(file) {
-            if (!file) return;
+            if (!file || loadingImage || encodingActive) return;
             if (!file.type.startsWith('image/')) {
                 showStatus('Unsupported file type. Please choose an image.', 'error');
                 return;
             }
 
+            loadingImage = true;
+            lockInput(true);
+            clearInput();
+            try {
+                await loadSourceFile(file);
+            } catch (error) {
+                console.error('Image decode failed:', error);
+                clearInput();
+                showStatus('Could not decode image. Try a different file.', 'error');
+            } finally {
+                loadingImage = false;
+                lockInput(false);
+                updateEncodeAvailability();
+            }
+        }
+
+        async function loadSourceFile(file) {
             showStatus('Loading image…', 'info');
             state.file = file;
             state.fileBytes = new Uint8Array(await file.arrayBuffer());
@@ -767,18 +791,8 @@
 
             renderFileInfo(true);
 
-            try {
-                await decodeImageToPixels(file);
-                renderFileInfo();
-            } catch (error) {
-                console.error('Image decode failed:', error);
-                clearInput();
-                showStatus('Could not decode image. Try a different file.', 'error');
-                return;
-            }
-
-            resetOutput();
-            updateEncodeAvailability();
+            await decodeImageToPixels(file);
+            renderFileInfo();
             showStatus('Image ready. Adjust settings and encode when ready.', 'success');
         }
 
@@ -832,7 +846,7 @@
         }
 
         function updateEncodeAvailability() {
-            if (encodingActive) {
+            if (encodingActive || loadingImage) {
                 encodeBtn.disabled = true;
                 return;
             }
@@ -843,6 +857,7 @@
 
         function setEncodingState(active) {
             encodingActive = active;
+            lockInput(active);
             if (active) {
                 encodeBtn.classList.add('btn-busy');
                 encodeBtn.disabled = true;

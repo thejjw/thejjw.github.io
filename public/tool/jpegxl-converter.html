@@ -572,20 +572,37 @@
             showStatus('Input cleared.', 'info');
         }
 
+        let loadingImage = false;
+
         function updateConvertAvailability() {
             const hasBytes = state.originalBytes && state.originalBytes.length;
             const moduleReady = Boolean(state.module);
             const enabled = hasBytes && moduleReady && state.rgbaPixels && state.width > 0 && state.height > 0;
-            convertBtn.disabled = !enabled;
+            convertBtn.disabled = loadingImage || !enabled;
         }
 
         async function readFile(file) {
-            if (!file) return;
+            if (!file || loadingImage) return;
             if (!file.type.startsWith('image/')) {
                 showStatus('Unsupported file type. Please choose an image.', 'error');
                 return;
             }
 
+            loadingImage = clearBtn.disabled = fileInput.disabled = true;
+            clearInput();
+            try {
+                await loadImage(file);
+            } catch (error) {
+                console.error('Failed to extract pixels:', error);
+                clearInput();
+                showStatus('Could not decode image for encoding.', 'error');
+            } finally {
+                loadingImage = clearBtn.disabled = fileInput.disabled = false;
+                updateConvertAvailability();
+            }
+        }
+
+        async function loadImage(file) {
             showStatus('Loading image…', 'info');
             state.file = file;
             const arrayBuffer = await file.arrayBuffer();
@@ -605,21 +622,10 @@
                 <span class="file-chip">${file.type || 'unknown type'}</span>
             `;
 
-            try {
-                const imageData = await extractImagePixels(file);
-                state.width = imageData.width;
-                state.height = imageData.height;
-                state.rgbaPixels = imageData.pixels;
-            } catch (error) {
-                console.error('Failed to extract pixels:', error);
-                state.width = 0;
-                state.height = 0;
-                state.rgbaPixels = null;
-                resetOutput();
-                updateConvertAvailability();
-                showStatus('Could not decode image for encoding.', 'error');
-                return;
-            }
+            const imageData = await extractImagePixels(file);
+            state.width = imageData.width;
+            state.height = imageData.height;
+            state.rgbaPixels = imageData.pixels;
 
             resetOutput();
             updateConvertAvailability();
