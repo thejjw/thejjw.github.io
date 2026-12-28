@@ -11,7 +11,7 @@
   </script>
   <meta charset="UTF-8">
   <title>Minimal IP Country Lookup</title>
-  <script src="https://unpkg.com/fflate@0.8.2"></script>
+  <script src="./fflate_umd_index.js"></script>
   <style>
     body { font-family: sans-serif; margin: 2em; }
     #result { margin-top: 1em; color: #1a1a1a; font-weight: bold; }
@@ -32,7 +32,7 @@
     let ipRanges = [];
 
     function ipToInt(ip) {
-      return ip.split('.').reduce((a, b) => (a << 8) + parseInt(b, 10), 0);
+      return ip.split('.').reduce((a, b) => a * 256 + Number(b), 0);
     }
 
     function parseDelegatedFile(text) {
@@ -46,14 +46,15 @@
         const [ , cc, ipver, start, count ] = fields;
         if (ipver !== "ipv4") continue;
         try {
-          const [a, b] = start.split('.').map(Number);
-          const ab = `${a}.${b}`;
           const countNum = parseInt(count, 10);
           const startInt = ipToInt(start);
           const endInt = startInt + countNum - 1;
           ipRanges.push({ start: startInt, end: endInt, cc });
-          if (!abToCountries[ab]) abToCountries[ab] = new Set();
-          abToCountries[ab].add(cc);
+          // One allocation can span multiple /16 prefixes.
+          for (let n = startInt >>> 16; n <= (endInt >>> 16); n++) {
+            const ab = `${n >>> 8}.${n & 255}`;
+            (abToCountries[ab] ??= new Set()).add(cc);
+          }
         } catch (e) { continue; }
       }
       ipRanges.sort((r1, r2) => r1.start - r2.start);
@@ -114,7 +115,9 @@
       const query = document.getElementById('queryInput').value.trim();
       const parts = query.split('.');
       let out = '';
-      if (parts.length === 2) {
+      if (parts.some(part => !/^\d{1,3}$/.test(part) || Number(part) > 255)) {
+        out = 'Each part must be a number from 0 to 255.';
+      } else if (parts.length === 2) {
         const [a, b] = parts.map(Number);
         const countries = query_ab(a, b);
         out = countries.length ? `${a}.${b}: ${countries.join(', ')}` : `${a}.${b}: (no country assignment found)`;

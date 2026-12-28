@@ -1,4 +1,3 @@
-<script>
 // Copyright (c) 2025, Jaewoo Jeon (@thejjw)
 // SPDX-License-Identifier: Zlib-acknowledgement
 
@@ -131,7 +130,7 @@ const APNIC_GZ_BASE64 = `H4sIACYKj2gAA6y9XbNet5Gled31KxhRdzPT9sY30H1l0SWLlkgxSix
     let ipRanges = [];
 
     function ipToInt(ip) {
-        return ip.split('.').reduce((a, b) => (a << 8) + parseInt(b, 10), 0);
+        return ip.split('.').reduce((a, b) => a * 256 + Number(b), 0);
     }
 
     function parseDelegatedFile(text) {
@@ -145,14 +144,15 @@ const APNIC_GZ_BASE64 = `H4sIACYKj2gAA6y9XbNet5Gled31KxhRdzPT9sY30H1l0SWLlkgxSix
             const [ , cc, ipver, start, count ] = fields;
             if (ipver !== "ipv4") continue;
             try {
-                const [a, b] = start.split('.').map(Number);
-                const ab = `${a}.${b}`;
                 const countNum = parseInt(count, 10);
                 const startInt = ipToInt(start);
                 const endInt = startInt + countNum - 1;
                 ipRanges.push({ start: startInt, end: endInt, cc });
-                if (!abToCountries[ab]) abToCountries[ab] = new Set();
-                abToCountries[ab].add(cc);
+                // One allocation can span multiple /16 prefixes.
+                for (let n = startInt >>> 16; n <= (endInt >>> 16); n++) {
+                    const ab = `${n >>> 8}.${n & 255}`;
+                    (abToCountries[ab] ??= new Set()).add(cc);
+                }
             } catch (e) { continue; }
         }
         ipRanges.sort((r1, r2) => r1.start - r2.start);
@@ -203,4 +203,3 @@ const APNIC_GZ_BASE64 = `H4sIACYKj2gAA6y9XbNet5Gled31KxhRdzPT9sY30H1l0SWLlkgxSix
         getAllAb,
     };
 })(window);
-</script>
