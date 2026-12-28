@@ -254,6 +254,7 @@ const CONFIG = {
   <span><a href="./tool/gchqcc/cyberchef.html">tool 7: CyberChef v11.7.0</a></span> • <span><a href="./tool/magika.html">tool 8: magika</a></span> • <span><a href="./tool/iio/iio.html">tool 9: Instant.io</a></span><br>
   <span><a href="./tool/spc/simple-peer-chat.html">tool 10: Simple Peer Chat</a></span> • <span><a href="./tool/wjc/wjc.html">tool 11: Web JS Compressor</a></span> • <span><a href="./tool/netflix-kr-tracker.html">tool 12: Netflix KR Tracker</a></span> • <span><a href="./tool/gchqcc_zstd/cyberchef_zstd.html">tool 13: CyberChef (zstd ver)</a></span><br>
   <span><a href="./tool/lfm3/">tool 14: LFM3 Vision</a></span> •
+  <span><a href="./tool/pink-noise/index.html">tool 15: Sound Mixer</a></span> •
   <span><a href="./crafting/">ArtCraft Tools</a></span>`,
 
   enablePWA: false,
