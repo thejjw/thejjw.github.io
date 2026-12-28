@@ -364,7 +364,8 @@
   <h1>FFmpeg.wasm Browser Transcoder</h1>
   <p>Select a video file under 2&nbsp;GB and transcode it to an MP4 using H.264 or H.265 directly in your browser with the local ffmpeg.wasm build.</p>
 
-    <form id="transcode-form" autocomplete="off">
+    <!-- Submit normalizes numeric fields, including collapsed advanced options. -->
+    <form id="transcode-form" autocomplete="off" novalidate>
       <label class="file-input">
         <span id="fileLabel">Choose a video file…</span>
         <input type="file" id="fileInput" accept="video/*" required>
@@ -638,6 +639,7 @@
       if (bitrateLabel) {
         bitrateLabel.style.display = isCrfMode ? "none" : "flex";
       }
+      videoBitrateEl.disabled = isCrfMode;
       videoCrfEl.disabled = !isCrfMode;
       crfFieldEl.hidden = !isCrfMode;
       if (isCrfMode) {
