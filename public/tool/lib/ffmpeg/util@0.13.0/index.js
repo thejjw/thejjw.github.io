@@ -8,7 +8,7 @@ const readFromBlobOrFile = (blob) => new Promise((resolve, reject) => {
             resolve(new Uint8Array(result));
         }
         else {
-            resolve(new Uint8Array());
+            resolve(new Uint8Array(0));
         }
     };
     fileReader.onerror = (event) => {
@@ -36,28 +36,22 @@ const readFromBlobOrFile = (blob) => new Promise((resolve, reject) => {
  * await fetchFile(blob);
  * ```
  */
+const httpError = (url, resp) => new Error(`Failed to fetch ${String(url)}: ${resp.status}${resp.statusText ? ` ${resp.statusText}` : ""}`);
 export const fetchFile = async (file) => {
     let data;
-    if (typeof file === "string") {
-        /* From base64 format */
-        if (/data:_data\/([a-zA-Z]*);base64,([^"]*)/.test(file)) {
-            data = atob(file.split(",")[1])
-                .split("")
-                .map((c) => c.charCodeAt(0));
-            /* From remote server/URL */
+    if (typeof file === "string" || file instanceof URL) {
+        /* From a URL, including data: URLs */
+        const resp = await fetch(file);
+        if (!resp.ok) {
+            throw httpError(file, resp);
         }
-        else {
-            data = await (await fetch(file)).arrayBuffer();
-        }
-    }
-    else if (file instanceof URL) {
-        data = await (await fetch(file)).arrayBuffer();
+        data = await resp.arrayBuffer();
     }
     else if (file instanceof File || file instanceof Blob) {
         data = await readFromBlobOrFile(file);
     }
     else {
-        return new Uint8Array();
+        return new Uint8Array(0);
     }
     return new Uint8Array(data);
 };
@@ -90,6 +84,10 @@ export const importScript = async (url) => new Promise((resolve) => {
  */
 export const downloadWithProgress = async (url, cb) => {
     const resp = await fetch(url);
+    if (!resp.ok) {
+        throw httpError(url, resp);
+    }
+    const fallback = resp.clone();
     let buf;
     try {
         // Set total to -1 to indicate that there is not Content-Type Header.
@@ -105,12 +103,12 @@ export const downloadWithProgress = async (url, cb) => {
             if (done) {
                 if (total != -1 && total !== received)
                     throw ERROR_INCOMPLETED_DOWNLOAD;
-                cb && cb({ url, total, received, delta, done });
+                cb?.({ url, total, received, delta, done });
                 break;
             }
             chunks.push(value);
             received += delta;
-            cb && cb({ url, total, received, delta, done });
+            cb?.({ url, total, received, delta, done });
         }
         const data = new Uint8Array(received);
         let position = 0;
@@ -123,15 +121,14 @@ export const downloadWithProgress = async (url, cb) => {
     catch (e) {
         console.log(`failed to send download progress event: `, e);
         // Fetch arrayBuffer directly when it is not possible to get progress.
-        buf = await resp.arrayBuffer();
-        cb &&
-            cb({
-                url,
-                total: buf.byteLength,
-                received: buf.byteLength,
-                delta: 0,
-                done: true,
-            });
+        buf = await fallback.arrayBuffer();
+        cb?.({
+            url,
+            total: buf.byteLength,
+            received: buf.byteLength,
+            delta: 0,
+            done: true,
+        });
     }
     return buf;
 };
@@ -145,9 +142,17 @@ export const downloadWithProgress = async (url, cb) => {
  * ```
  */
 export const toBlobURL = async (url, mimeType, progress = false, cb) => {
-    const buf = progress
-        ? await downloadWithProgress(url, cb)
-        : await (await fetch(url)).arrayBuffer();
+    let buf;
+    if (progress) {
+        buf = await downloadWithProgress(url, cb);
+    }
+    else {
+        const resp = await fetch(url);
+        if (!resp.ok) {
+            throw httpError(url, resp);
+        }
+        buf = await resp.arrayBuffer();
+    }
     const blob = new Blob([buf], { type: mimeType });
     return URL.createObjectURL(blob);
 };

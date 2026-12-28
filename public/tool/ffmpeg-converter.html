@@ -362,7 +362,7 @@
 <body>
   <main class="container">
   <h1>FFmpeg.wasm Browser Transcoder</h1>
-  <p>Select a video file under 2&nbsp;GB and transcode it to an MP4 using H.264 or H.265 directly in your browser with the local ffmpeg.wasm build.</p>
+  <p>Convert a video under 2&nbsp;GB to H.264 MP4 in your browser with FFmpeg 9.0.2 (ffmpeg.wasm 0.13.0).</p>
 
     <!-- Submit normalizes numeric fields, including collapsed advanced options. -->
     <form id="transcode-form" autocomplete="off" novalidate>
@@ -472,8 +472,6 @@
 
     <a id="downloadLink" class="download" href="#" download="output.mp4" hidden>Download output.mp4</a>
     <footer class="footer">
-      <span class="footer__tag">Powered by @ffmpegwasm/ffmpeg.wasm</span>
-      <span class="footer__divider">•</span>
       <span class="footer__tag">All processing stays local</span>
       <span class="footer__divider">•</span>
       <a class="footer__link" href="https://jjw.is-a.dev" rel="noopener" target="_blank">@thejjw</a>
@@ -482,8 +480,8 @@
   </main>
 
   <script type="module">
-    import { FFmpeg } from "./lib/ffmpeg/ffmpeg@0.12.15/classes.js";
-    import { fetchFile } from "./lib/ffmpeg/util@0.12.2/index.js";
+    import { FFmpeg } from "./lib/ffmpeg/ffmpeg@0.13.0/classes.js";
+    import { fetchFile } from "./lib/ffmpeg/util@0.13.0/index.js";
 
     const MAX_SIZE_BYTES = 2 * 1024 * 1024 * 1024;
     const DEFAULT_CRF = {
@@ -492,7 +490,7 @@
     };
 
     const ffmpeg = new FFmpeg();
-    const coreBaseURL = new URL("./lib/ffmpeg/core@0.12.10/", import.meta.url);
+    const coreBaseURL = new URL("./lib/ffmpeg/core@0.13.0/", import.meta.url);
 
     const formEl = document.getElementById("transcode-form");
     const fileInputEl = document.getElementById("fileInput");
