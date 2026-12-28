@@ -128,6 +128,18 @@
     input[type="range"] { width: 100%; min-width: 0; margin: 0; height: 2.75rem; accent-color: var(--pink); cursor: pointer; }
     #volume { margin: 0 0 1rem; }
     .layers { margin-bottom: .6rem; }
+    #noise-settings { margin-bottom: 1rem; }
+    #noise-settings summary { cursor: pointer; padding-block: .7rem; font-weight: 560; }
+    #noise-summary { float: right; color: var(--pink); font-weight: 450; }
+    .noise-mode { padding-block: .75rem; border-top: 1px solid #413845; }
+    .noise-mode label { font-weight: 560; }
+    .noise-mode small { display: block; color: var(--muted); font-weight: 400; }
+    .noise-mode select { width: 8rem; flex-shrink: 0; }
+    .noise-mode > div:not([hidden]) { display: flex; gap: .8rem; align-items: center; justify-content: space-between; }
+    .noise-controls { margin-top: .6rem; }
+    .noise-controls > div { min-width: 0; flex: 1; }
+    .noise-controls output { float: right; }
+    .noise-controls select { display: block; }
     .layer {
       display: grid;
       grid-template-columns: 11rem minmax(0, 1fr) 3rem;
@@ -266,7 +278,7 @@
     .evolution select { width: 8rem; }
     .evolution label { font-weight: 560; flex: 1; }
     .evolution small { display: block; color: var(--muted); font-weight: 400; }
-    #custom input, dialog input, .library select, .evolution select {
+    #custom input, dialog input, .library select, .evolution select, .noise-mode select {
       min-width: 0;
       padding: .65rem;
       font: inherit;
@@ -501,6 +513,34 @@
         <output for="pad">40%</output>
       </div>
     </div>
+    <details id="noise-settings">
+      <summary>Noise evolution <span id="noise-summary">All pure</span></summary>
+      <template id="noise-template">
+        <div class="noise-mode">
+          <div>
+            <label><span></span><small></small></label>
+            <select class="motion">
+              <option value="pure">Pure</option>
+              <option value="breathing">Breathing</option>
+              <option value="drifting">Drifting</option>
+              <option value="organic">Organic</option>
+              <option value="waves">Waves</option>
+            </select>
+          </div>
+          <div class="noise-controls" hidden>
+            <div><label>Depth</label><output></output><input type="range" min="0" max="100" value="50"></div>
+            <label>Speed
+              <select class="speed">
+                <option value="very-slow">Very slow</option>
+                <option value="slow" selected>Slow</option>
+                <option value="moderate">Moderate</option>
+                <option value="fast">Fast</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </template>
+    </details>
     <div class="evolution">
       <label for="rainStyle">Rain style<small id="weather"></small></label>
       <select id="rainStyle" aria-label="Rain style" aria-describedby="weather">
@@ -726,6 +766,72 @@
       });
     }
 
+    const colors = ['pink', 'white', 'brown'];
+    const pure = { mode: 'pure', depth: 50, speed: 'slow' };
+    const motionText = {
+      pure: 'Steady, unmodified noise.',
+      breathing: 'Gentle, irregular volume swells.',
+      drifting: 'Shifting stereo position and width.',
+      organic: 'Changing warmth, volume and stereo space.',
+      waves: 'Deep surges and retreats.',
+    };
+    const noise = {};
+    const noiseRows = {};
+    const noiseSummary = document.querySelector('#noise-summary');
+
+    function validMotion(value) {
+      return typeof value?.mode === 'string' && Object.hasOwn(motionText, value.mode) &&
+        Number.isInteger(value.depth) && value.depth >= 0 && value.depth <= 100 &&
+        ['very-slow', 'slow', 'moderate', 'fast'].includes(value.speed) && Object.keys(value).length === 3;
+    }
+
+    function sameMotion(a = pure, b = pure) {
+      return a.mode === b.mode && a.depth === b.depth && a.speed === b.speed;
+    }
+
+    function setMotion(color, settings = pure) {
+      const { mode, depth, speed } = settings;
+      const row = noiseRows[color];
+      noise[color] = settings;
+      row.motion.value = mode;
+      row.depth.value = depth;
+      row.speed.value = speed;
+      row.output.value = `${depth}%`;
+      row.description.textContent = motionText[mode];
+      row.controls.hidden = mode === 'pure';
+      let count = 0;
+      for (const id of colors) if (noise[id] && noise[id].mode !== 'pure') count++;
+      noiseSummary.textContent = count ? `${count} custom` : 'All pure';
+      mixer?.port.postMessage({ color, settings });
+    }
+
+    for (const color of colors) {
+      const name = `${color[0].toUpperCase()}${color.slice(1)} noise`;
+      const row = document.querySelector('#noise-template').content.firstElementChild.cloneNode(true);
+      const motion = row.querySelector('.motion');
+      const depth = row.querySelector('input');
+      const speed = row.querySelector('.speed');
+      row.querySelector('span').textContent = name;
+      motion.id = `${color}-motion`;
+      row.querySelector('label').htmlFor = motion.id;
+      motion.setAttribute('aria-label', `${name} evolution`);
+      depth.id = `${color}-depth`;
+      row.querySelector('.noise-controls label').htmlFor = depth.id;
+      row.querySelector('output').htmlFor.add(depth.id);
+      depth.setAttribute('aria-label', `${name} depth`);
+      speed.setAttribute('aria-label', `${name} speed`);
+      noiseRows[color] = { motion, depth, speed, controls: row.querySelector('.noise-controls'),
+        output: row.querySelector('output'), description: row.querySelector('small') };
+      const saved = preferences[color]?.motion;
+      setMotion(color, validMotion(saved) ? saved : pure);
+      row.addEventListener('input', () => {
+        setMotion(color, { mode: motion.value, depth: depth.valueAsNumber, speed: speed.value });
+        clearSharedMix();
+        syncPresets();
+      });
+      document.querySelector('#noise-settings').append(row);
+    }
+
     const layers = Array.from(document.querySelectorAll('.layer'), row => {
       const enabled = row.querySelector('[type="checkbox"]');
       const slider = row.querySelector('[type="range"]');
@@ -785,6 +891,9 @@
       for (const { slider, enabled } of layers) {
         mix[slider.id] = { volume: slider.valueAsNumber, enabled: enabled.checked };
       }
+      for (const color of colors) {
+        if (!sameMotion(noise[color])) mix[color].motion = noise[color];
+      }
       for (const { layer, select, fallback } of modes) {
         if (select.value !== fallback) mix[layer][select.id] = select.value;
       }
@@ -802,7 +911,8 @@
           return typeof layer?.enabled === 'boolean' && Number.isInteger(layer.volume) &&
             layer.volume >= 0 && layer.volume <= 100 &&
             (Object.keys(layer).length === 2 || (Object.keys(layer).length === 3 &&
-              modes.some(mode => mode.layer === slider.id && validMode(mode, layer[mode.select.id]))));
+              (colors.includes(slider.id) ? validMotion(layer.motion) :
+                modes.some(mode => mode.layer === slider.id && validMode(mode, layer[mode.select.id])))));
         });
     }
 
@@ -840,8 +950,8 @@
         button.setAttribute('aria-pressed', String(matches));
       }
       // Custom presets also remember the positions of muted sliders.
-      const matches = ({ mix }) => modes.every(({ layer, select, fallback }) =>
-        (mix[layer][select.id] ?? fallback) === select.value) &&
+      const matches = ({ mix }) => colors.every(color => sameMotion(mix[color].motion, noise[color])) &&
+        modes.every(({ layer, select, fallback }) => (mix[layer][select.id] ?? fallback) === select.value) &&
         layers.every(({ slider, enabled }) =>
           mix[slider.id].enabled === enabled.checked && mix[slider.id].volume === slider.valueAsNumber
         );
@@ -852,6 +962,9 @@
 
     function applyMix(mix, { shared = false, builtIn = false } = {}) {
       if (!builtIn) {
+        for (const color of colors) {
+          if (!sameMotion(mix[color].motion, noise[color])) setMotion(color, mix[color].motion);
+        }
         for (const mode of modes) {
           const { layer, select, fallback } = mode;
           const value = mix[layer][select.id] ?? fallback;
@@ -918,6 +1031,12 @@
       for (const { slider, enabled } of layers) {
         params.set(slider.id, (enabled.checked ? '' : 'm') + slider.value);
       }
+      for (const color of colors) {
+        const settings = noise[color];
+        if (!sameMotion(settings)) {
+          params.set(`${color}Motion`, `${settings.mode}.${settings.depth}.${settings.speed}`);
+        }
+      }
       for (const { select, fallback } of modes) {
         if (select.value !== fallback) params.set(select.id, select.value);
       }
@@ -968,6 +1087,14 @@
         mix[slider.id] = { enabled: !muted, volume: Number(muted ? value.slice(1) : value) };
       }
       let expected = layers.length + 2;
+      for (const color of colors) {
+        const value = params.get(`${color}Motion`);
+        if (value === null || !mix[color]) continue;
+        const parts = value.split('.');
+        if (parts.length !== 3 || !/^(0|[1-9][0-9]?|100)$/.test(parts[1])) break;
+        mix[color].motion = { mode: parts[0], depth: Number(parts[1]), speed: parts[2] };
+        expected++;
+      }
       for (const { layer, select } of modes) {
         if (!params.has(select.id) || !mix[layer]) continue;
         mix[layer][select.id] = params.get(select.id);
@@ -994,6 +1121,7 @@
     });
 
     function sameMix(a, b) {
+      if (!colors.every(color => sameMotion(a[color].motion, b[color].motion))) return false;
       for (const { layer, select, fallback } of modes) {
         if ((a[layer][select.id] ?? fallback) !== (b[layer][select.id] ?? fallback)) return false;
       }
@@ -1186,7 +1314,7 @@
         mixer = new AudioWorkletNode(context, 'sound-mixer', {
           numberOfInputs: 0,
           outputChannelCount: [2],
-          processorOptions: Object.fromEntries(modes.map(({ select }) => [select.id, select.value])),
+          processorOptions: { noise, ...Object.fromEntries(modes.map(({ select }) => [select.id, select.value])) },
         });
         mixer.onprocessorerror = audioFailed;
         mixer.port.onmessage = ({ data }) => {

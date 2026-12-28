@@ -248,6 +248,128 @@ class AmbientPad {
   }
 }
 
+// Independent filter state for the center and side signals keeps stereo
+// movement from changing the underlying noise color.
+class NoiseSource {
+  constructor(color) {
+    this.color = color;
+    this.previous = 0;
+    this.b0 = this.b1 = this.b2 = this.b3 = this.b4 = this.b5 = this.b6 = 0;
+  }
+
+  // Brown is a leaky integrator; pink uses Paul Kellet's octave filters.
+  // https://www.firstpr.com.au/dsp/pink-noise/
+  sample() {
+    const white = Math.random() * 2 - 1;
+    if (this.color === 'white') return white * 0.2;
+    if (this.color === 'brown') {
+      this.previous = brownDecay * this.previous + brownDrive * white;
+      return this.previous;
+    }
+    this.b0 = 0.99886 * this.b0 + white * 0.0555179;
+    this.b1 = 0.99332 * this.b1 + white * 0.0750759;
+    this.b2 = 0.969 * this.b2 + white * 0.153852;
+    this.b3 = 0.8665 * this.b3 + white * 0.3104856;
+    this.b4 = 0.55 * this.b4 + white * 0.5329522;
+    this.b5 = -0.7616 * this.b5 - white * 0.016898;
+    const pink = this.b0 + this.b1 + this.b2 + this.b3 + this.b4 + this.b5 + this.b6 + white * 0.5362;
+    this.b6 = white * 0.115926;
+    return pink * 0.1;
+  }
+}
+
+// Leak below 20 Hz to prevent DC drift; normalize across sample rates.
+const brownDecay = Math.exp(-tau * 20 / sampleRate);
+const brownDrive = 0.3 * Math.sqrt(1 - brownDecay ** 2);
+const halfCycle = { 'very-slow': 30, slow: 14, moderate: 7, fast: 3 };
+const controlFrames = Math.round(sampleRate / 50);
+
+class Noise {
+  constructor(color, settings) {
+    this.center = new NoiseSource(color);
+    this.side = new NoiseSource(color);
+    this.filter = 1 - Math.exp(-tau * ({ white: 3200, pink: 650, brown: 90 })[color] / sampleRate);
+    this.low = this.pan = this.width = this.tone = 0;
+    this.gain = 1;
+    this.phase = Math.random();
+    this.rising = Math.random() < 0.5;
+    this.vary();
+    this.configure(settings);
+  }
+
+  // Keep the current cycle and ramp from the audible values on live edits.
+  configure({ mode = 'pure', depth = 50, speed = 'slow' } = {}) {
+    this.mode = mode;
+    this.depth = mode === 'pure' ? 0 : depth / 100;
+    this.period = halfCycle[speed] * sampleRate;
+    this.frames = 0;
+    this.active = this.depth > 0 || this.gain !== 1 || this.width !== 0 || this.pan !== 0 || this.tone !== 0;
+  }
+
+  // Randomize the duration and extent of each rise and fall independently.
+  vary() {
+    this.duration = 0.65 + Math.random() * 0.7;
+    this.extent = 0.65 + Math.random() * 0.35;
+    this.balance = Math.random() * 2 - 1;
+    this.space = 0.15 + Math.random() * 0.45;
+    this.warmth = Math.random() * 2 - 1;
+  }
+
+  // Smooth random targets at control rate, then interpolate per sample.
+  advance() {
+    this.phase += controlFrames / (this.period * this.duration);
+    if (this.phase >= 1) {
+      this.phase -= 1;
+      this.rising = !this.rising;
+      this.vary();
+    }
+    const swell = 0.5 - 0.5 * Math.cos(Math.PI * (this.rising ? this.phase : 1 - this.phase));
+    const organic = this.mode === 'organic';
+    const spatial = this.mode === 'drifting' || organic;
+    const motion = spatial ? this.depth : 0;
+    const width = this.space * motion;
+    const dip = this.mode === 'waves' ? 0.85 * (1 - swell * swell) :
+      this.mode === 'breathing' || organic ? 0.42 * (1 - swell) : 0;
+    const gain = (1 - this.depth * dip * this.extent) / Math.sqrt(1 + width * width);
+    const glide = this.depth ? Math.min(1, controlFrames * 5 / this.period) : 1;
+    this.gainStep = (gain - this.gain) * glide / controlFrames;
+    this.panStep = (this.balance * motion * 0.4 - this.pan) * (spatial ? glide : 1) / controlFrames;
+    this.widthStep = (width - this.width) * (spatial ? glide : 1) / controlFrames;
+    this.toneStep = (organic ? (this.warmth * this.depth * 0.4 - this.tone) * glide : -this.tone) / controlFrames;
+    this.frames = controlFrames;
+  }
+
+  // Pure bypasses modulation, including the second noise generator.
+  sample() {
+    let center = this.center.sample();
+    if (!this.active) {
+      this.left = this.right = center;
+      return;
+    }
+    if (!this.frames) this.advance();
+    this.gain += this.gainStep;
+    this.pan += this.panStep;
+    this.width += this.widthStep;
+    this.tone += this.toneStep;
+    if (this.tone) {
+      this.low += (center - this.low) * this.filter;
+      center += this.tone * (2 * this.low - center);
+    }
+    const side = this.width ? this.side.sample() * this.width : 0;
+    this.left = this.gain * (center * (1 - this.pan) - side);
+    this.right = this.gain * (center * (1 + this.pan) + side);
+    if (--this.frames === 0) {
+      // Snap ramp endpoints to zero so unused filters can stop completely.
+      if (!this.depth || this.mode !== 'organic') this.tone = 0;
+      if (!this.depth || (this.mode !== 'organic' && this.mode !== 'drifting')) this.pan = this.width = 0;
+      if (!this.depth) {
+        this.active = false;
+        this.gain = 1;
+      }
+    }
+  }
+}
+
 class SoundMixer extends AudioWorkletProcessor {
   // Expose independent levels for sample-accurate gain changes.
   static get parameterDescriptors() {
@@ -265,17 +387,19 @@ class SoundMixer extends AudioWorkletProcessor {
     super();
     this.rain = new Rain(options.processorOptions?.rainStyle ?? 'showers');
     this.pad = new AmbientPad(options.processorOptions?.evolution ?? 'gentle');
-    // Leak below 20 Hz to prevent DC drift. Normalize the brown noise's
-    // steady-state power across sample rates.
-    this.brown = 0;
-    this.decay = Math.exp(-tau * 20 / sampleRate);
-    this.drive = 0.3 * Math.sqrt(1 - this.decay ** 2);
-    this.b0 = this.b1 = this.b2 = this.b3 = this.b4 = this.b5 = this.b6 = 0;
+    this.noise = {};
+    for (const color of ['pink', 'white', 'brown']) {
+      this.noise[color] = new Noise(color, options.processorOptions?.noise?.[color]);
+    }
     this.level = 0;
     this.elapsed = 0;
     this.remaining = Infinity;
     this.playing = false;
     this.port.onmessage = ({ data }) => {
+      if (data.color) {
+        this.noise[data.color].configure(data.settings);
+        return;
+      }
       if (data.rainStyle) {
         this.rain.setStyle(data.rainStyle);
         return;
@@ -304,20 +428,6 @@ class SoundMixer extends AudioWorkletProcessor {
     });
   }
 
-  // Paul Kellet's pink filter: https://www.firstpr.com.au/dsp/pink-noise/
-  pinkSample() {
-    const white = Math.random() * 2 - 1;
-    this.b0 = 0.99886 * this.b0 + white * 0.0555179;
-    this.b1 = 0.99332 * this.b1 + white * 0.0750759;
-    this.b2 = 0.969 * this.b2 + white * 0.153852;
-    this.b3 = 0.8665 * this.b3 + white * 0.3104856;
-    this.b4 = 0.55 * this.b4 + white * 0.5329522;
-    this.b5 = -0.7616 * this.b5 - white * 0.016898;
-    const pink = this.b0 + this.b1 + this.b2 + this.b3 + this.b4 + this.b5 + this.b6 + white * 0.5362;
-    this.b6 = white * 0.115926;
-    return pink * 0.1;
-  }
-
   // Round off only the loudest peaks when multiple layers coincide.
   limit(mix) {
     if (Math.abs(mix) <= 0.8) return mix;
@@ -340,14 +450,22 @@ class SoundMixer extends AudioWorkletProcessor {
       const brownLevel = brown[i] ?? brown[0];
       const rainLevel = rain[i] ?? rain[0];
       const padLevel = pad[i] ?? pad[0];
-      let mix = 0;
-      if (pinkLevel) mix += this.pinkSample() * pinkLevel;
-      if (whiteLevel) mix += (Math.random() * 2 - 1) * 0.2 * whiteLevel;
-      if (brownLevel) {
-        this.brown = this.decay * this.brown + this.drive * (Math.random() * 2 - 1);
-        mix += this.brown * brownLevel;
+      let mix = 0, rightMix = 0;
+      if (pinkLevel) {
+        this.noise.pink.sample();
+        mix += this.noise.pink.left * pinkLevel;
+        rightMix += this.noise.pink.right * pinkLevel;
       }
-      let rightMix = mix;
+      if (whiteLevel) {
+        this.noise.white.sample();
+        mix += this.noise.white.left * whiteLevel;
+        rightMix += this.noise.white.right * whiteLevel;
+      }
+      if (brownLevel) {
+        this.noise.brown.sample();
+        mix += this.noise.brown.left * brownLevel;
+        rightMix += this.noise.brown.right * brownLevel;
+      }
       if (rainLevel) {
         this.rain.sample();
         mix += this.rain.left * rainLevel;
