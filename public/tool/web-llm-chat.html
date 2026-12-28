@@ -288,69 +288,46 @@
       await engine.reload(selectedModel, config);
     }
 
-    async function streamingGenerating(messages, onUpdate, onFinish, onError) {
+    const send = document.getElementById("send");
+    const download = document.getElementById("download");
+    const input = document.getElementById("user-input");
+    const placeholder = input.placeholder;
+
+    // Commit only complete turns to context, never a partial or failed reply.
+    async function onMessageSend() {
+      const content = input.value.trim();
+      if (send.disabled || !content) return;
+      send.disabled = download.disabled = modelSelection.disabled = true;
+      const message = { role: "user", content };
+      appendMessage(message);
+      input.value = "";
+      input.placeholder = "Generating...";
+      appendMessage({ role: "assistant", content: "typing..." });
       try {
-        let curMessage = "";
         const completion = await engine.chat.completions.create({
           stream: true,
-          messages,
+          messages: [...messages, message],
         });
+        let reply = "";
         for await (const chunk of completion) {
-          const curDelta = chunk.choices[0].delta.content;
-          if (curDelta) {
-            curMessage += curDelta;
-          }
-          onUpdate(curMessage);
+          reply += chunk.choices[0]?.delta?.content ?? "";
+          updateLastMessage(reply);
         }
-        const finalMessage = await engine.getMessage();
-        onFinish(finalMessage);
-      } catch (err) {
-        onError(err);
+        const answer = await engine.getMessage();
+        updateLastMessage(answer);
+        messages.push(message, { role: "assistant", content: answer });
+        engine.runtimeStatsText().then(text => {
+          const stats = document.getElementById("chat-stats");
+          stats.classList.remove("hidden");
+          stats.textContent = text;
+        }).catch(console.error);
+      } catch (error) {
+        updateLastMessage(`Could not generate a reply: ${error.message}`);
+        if (!input.value) input.value = content;
+      } finally {
+        input.placeholder = placeholder;
+        send.disabled = download.disabled = modelSelection.disabled = false;
       }
-    }
-
-    /*************** UI logic ***************/
-    function onMessageSend() {
-      const input = document.getElementById("user-input").value.trim();
-      const message = {
-        content: input,
-        role: "user",
-      };
-      if (input.length === 0) {
-        return;
-      }
-      document.getElementById("send").disabled = true;
-
-      messages.push(message);
-      appendMessage(message);
-
-      document.getElementById("user-input").value = "";
-      document
-        .getElementById("user-input")
-        .setAttribute("placeholder", "Generating...");
-
-      const aiMessage = {
-        content: "typing...",
-        role: "assistant",
-      };
-      appendMessage(aiMessage);
-
-      const onFinishGenerating = (finalMessage) => {
-        updateLastMessage(finalMessage);
-        document.getElementById("send").disabled = false;
-        engine.runtimeStatsText().then(statsText => {
-          const stats = document.getElementById('chat-stats');
-          stats.classList.remove('hidden');
-          stats.textContent = statsText;
-        })
-      };
-
-      streamingGenerating(
-        messages,
-        updateLastMessage,
-        onFinishGenerating,
-        console.error,
-      );
     }
 
     function appendMessage(message) {
@@ -391,18 +368,25 @@
     updateModelInfoPanel(selectedModel);
     modelSelection.addEventListener("change", function (event) {
       selectedModel = event.target.value;
+      send.disabled = true;
       updateModelInfoPanel(selectedModel);
     });
-    document.getElementById("download").addEventListener("click", function () {
-      initializeWebLLMEngine().then(() => {
-        document.getElementById("send").disabled = false;
-      });
+    download.addEventListener("click", async () => {
+      send.disabled = download.disabled = modelSelection.disabled = true;
+      try {
+        await initializeWebLLMEngine();
+        send.disabled = false;
+      } catch (error) {
+        const status = document.getElementById("download-status");
+        status.classList.remove("hidden");
+        status.textContent = `Could not load model: ${error.message}. Try again.`;
+      } finally {
+        download.disabled = modelSelection.disabled = false;
+      }
     });
-    document.getElementById("send").addEventListener("click", function () {
-      onMessageSend();
-    });
-    document.getElementById("user-input").addEventListener("keyup", function (event) {
-      if (event.key === "Enter") {
+    send.addEventListener("click", onMessageSend);
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" && !event.isComposing && !event.repeat) {
         onMessageSend();
       }
     });
