@@ -136,7 +136,13 @@
       from { transform: translateX(-.9%); opacity: .55; }
       to { transform: translateX(.9%); opacity: 1; }
     }
-    /* Start and end at full brightness, with a pause at dusk and at night. */
+    /* Landscape day/night cycle: starts and ends at full brightness, with a
+       pause at dusk and at night. To adjust it:
+       - Cycle length: the 150s in the .night animation above.
+       - Night darkness: the .6 opacity below (0 = no change, 1 = solid tint).
+       - Timing: the percentages below. It darkens from 10% to 45%, stays dark
+         until 60%, and is bright again at 95%.
+       - Tint color: the background of the .night rule. */
     @keyframes nightfall { 0%, 10%, 95%, to { opacity: 0; } 45%, 60% { opacity: .6; } }
     @keyframes glow { from { opacity: .25; } to { opacity: .9; } }
     /* The flock waits offscreen between crossings. */
