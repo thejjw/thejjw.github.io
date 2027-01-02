@@ -71,7 +71,12 @@
     .views :checked + span { color: var(--pink); background: #412934; }
     .scene { position: relative; overflow: hidden; border-radius: 1.2rem; }
     .scene canvas { display: block; width: 100%; height: auto; }
-    .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .scene canvas:not(.sky), .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    /* A double-width strip, cut off at the far shore. */
+    .scene canvas.clouds { width: 200%; height: 52%; }
+    .glow { fill: url(#sunGlow); opacity: .5; }
+    .birds { fill: none; stroke: #3b2338; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transform: translateX(-90px); }
+    .birds path { transform-box: fill-box; transform-origin: center; }
     .scene:not([hidden]) + .clock #hourglass { width: 2.75rem; }
     .stars { fill: #ffebdc; opacity: .55; }
     .ripples { fill: none; stroke: #ffdfba; stroke-linecap: round; stroke-width: 1.6; opacity: .45; }
@@ -104,6 +109,13 @@
       .stars.second { animation-duration: 6s; animation-delay: -4s; }
       .ripples { animation: shimmer 4.5s ease-in-out infinite alternate var(--motion); }
       .ripples.second { animation-duration: 6s; animation-delay: -5s; animation-direction: alternate-reverse; }
+      .clouds { animation: drift 120s linear infinite var(--motion); }
+      .water { animation: sway 5s ease-in-out infinite alternate var(--motion); }
+      .water.second { animation-duration: 7s; animation-delay: -3.5s; animation-direction: alternate-reverse; }
+      .glow { animation: glow 7s ease-in-out infinite alternate var(--motion); }
+      .birds { animation: fly 48s linear infinite var(--motion); }
+      .birds path { animation: flap .55s ease-in-out infinite alternate var(--motion); }
+      .birds path:nth-child(2n) { animation-duration: .65s; animation-delay: -.3s; }
       .stream { animation: fall .45s linear infinite var(--motion); }
       .clock.continuous #hourglass { animation: flip 24s ease-in-out infinite var(--motion); }
       .clock.continuous .sand { animation: pour 24s linear infinite var(--motion); }
@@ -116,6 +128,19 @@
       50% { opacity: .7; }
       to { transform: translateX(9px); opacity: .25; }
     }
+    @keyframes drift { to { transform: translateX(-50%); } }
+    @keyframes sway {
+      from { transform: translateX(-.9%); opacity: .55; }
+      to { transform: translateX(.9%); opacity: 1; }
+    }
+    @keyframes glow { from { opacity: .25; } to { opacity: .9; } }
+    /* The flock waits offscreen between crossings. */
+    @keyframes fly {
+      0%, 6% { transform: translate(-90px, 0); }
+      40% { transform: translate(330px, -22px); }
+      75%, to { transform: translate(810px, -8px); }
+    }
+    @keyframes flap { from { transform: scaleY(1); } to { transform: scaleY(-.35); } }
     @keyframes fall { to { stroke-dashoffset: -24; } }
     @keyframes pour { from { transform: translateY(0); } 94%, to { transform: translateY(62px); } }
     @keyframes fill { from { transform: translateY(50px); } 94%, to { transform: translateY(0); } }
@@ -351,11 +376,24 @@
       </label>
     </div>
     <div class="scene" aria-hidden="true" hidden>
-      <canvas width="1440" height="600"></canvas>
+      <canvas class="sky" width="1440" height="600"></canvas>
+      <canvas class="clouds" width="2880" height="312"></canvas>
+      <canvas class="ridges" width="1440" height="600"></canvas>
+      <canvas class="water" width="1440" height="600"></canvas>
+      <canvas class="water second" width="1440" height="600"></canvas>
       <svg viewBox="0 0 720 300">
         <defs>
           <path id="star" d="M0-5 1-1 4 0 1 1 0 5-1 1-4 0-1-1Z"/>
+          <radialGradient id="sunGlow">
+            <stop offset=".3" stop-color="#ffe0cb" stop-opacity=".55"/>
+            <stop offset="1" stop-color="#ffc0a8" stop-opacity="0"/>
+          </radialGradient>
         </defs>
+        <circle class="glow" cx="360" cy="104" r="95"/>
+        <g class="birds">
+          <path d="M0 78q5-6 9 0 4-6 9 0"/><path d="M24 68q5-6 9 0 4-6 9 0"/>
+          <path d="M30 86q4-5 7 0 3-5 7 0"/><path d="M52 75q4-5 7 0 3-5 7 0"/>
+        </g>
         <g class="stars">
           <use href="#star" x="83" y="56"/><use href="#star" x="271" y="31"/>
           <use href="#star" x="473" y="80"/><use href="#star" x="593" y="45"/>
@@ -656,7 +694,7 @@
     function updateView() {
       scene.hidden = !landscape.checked;
       if (landscape.checked && !landscapeDrawn) {
-        drawLandscape(scene.querySelector('canvas'));
+        drawLandscape(scene);
         landscapeDrawn = true;
       }
     }

@@ -1,7 +1,13 @@
-// Draw at double resolution when the landscape is first selected.
-function drawLandscape(canvas) {
-  const ctx = canvas.getContext('2d');
-  ctx.scale(2, 2);
+// Draw at double resolution when the landscape is first selected. Separate
+// layers let CSS move the clouds and water without redrawing them.
+function drawLandscape(scene) {
+  const layer = (name) => {
+    const ctx = scene.querySelector(`.${name}`).getContext('2d');
+    ctx.scale(2, 2);
+    return ctx;
+  };
+  drawClouds(layer('clouds'));
+  let ctx = layer('sky');
   const sky = ctx.createLinearGradient(0, 0, 0, 300);
   sky.addColorStop(0, '#292337');
   sky.addColorStop(0.34, '#a45c79');
@@ -27,6 +33,7 @@ function drawLandscape(canvas) {
   ctx.arc(360, 104, 40, 0, 2 * Math.PI);
   ctx.fill();
 
+  ctx = layer('ridges');
   // Layer the ridges from the distant shore to the foreground.
   const ridges = [
     ['#c16c7f', 157, 19, 0.4],
@@ -53,7 +60,10 @@ function drawLandscape(canvas) {
   }
 
   // Broken reflections widen towards the near edge of the lake.
+  const water = [layer('water'), layer('water.second')];
   for (let i = 0; i < 1500; i++) {
+    // Each layer gets both the sun's path and the darker open water.
+    ctx = water[(i >> 1) % 2];
     const depth = Math.random();
     const width = 1 + Math.random() * (4 + 25 * depth);
     const x =
@@ -66,6 +76,31 @@ function drawLandscape(canvas) {
         : 'rgba(55,24,58,0.2)';
     if (Math.abs(x - 360) < 425 * depth) {
       ctx.fillRect(x - width / 2, 157 + depth * 143, width, 0.4 + depth * 0.8);
+    }
+  }
+}
+
+// Draw soft streaks twice so that the strip repeats after half its width.
+function drawClouds(ctx) {
+  for (let i = 0; i < 9; i++) {
+    const centre = i * 80 + Math.random() * 50;
+    const y = 30 + Math.random() * 90;
+    const length = 45 + Math.random() * 65;
+    for (let j = 0; j < 9; j++) {
+      const x = centre + (Math.random() - 0.5) * length * 1.5;
+      const top = y + (Math.random() - 0.5) * 9;
+      const radius = length * (0.3 + Math.random() * 0.4);
+      for (const offset of [-720, 0, 720, 1440]) {
+        ctx.save();
+        ctx.translate(x + offset, top);
+        ctx.scale(1, 0.13);
+        const puff = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+        puff.addColorStop(0, 'rgba(255,205,196,0.2)');
+        puff.addColorStop(1, 'rgba(255,205,196,0)');
+        ctx.fillStyle = puff;
+        ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+        ctx.restore();
+      }
     }
   }
 }
