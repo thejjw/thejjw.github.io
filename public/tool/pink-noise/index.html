@@ -316,6 +316,8 @@
     #custom.active label { color: var(--pink); }
     #custom.active input { border-color: var(--pink); }
     #note { margin-top: 1rem; font-size: .95rem; }
+    #reset { min-height: 2.75rem; margin-top: 1rem; padding: .5rem 1rem; border-radius: .75rem; font-size: 1rem; color: var(--pink); background: #27222c; }
+    #reset:hover { background: #412934; }
     #error { color: var(--pink); }
     footer { margin-top: 2rem; color: var(--muted); font-size: .9rem; flex-wrap: wrap; }
     footer a { color: var(--pink); text-underline-offset: .2em; padding-block: .65rem; }
@@ -622,6 +624,7 @@
       <button type="submit">Set timer</button>
     </form>
     <p id="note">Plays until you pause it.</p>
+    <button id="reset" type="button">Reset all settings</button>
     <footer class="row">
       <a href="https://jjw.is-a.dev/">Back to jjw.is-a.dev</a>
       <span>&copy; 2026 @thejjw</span>
@@ -1413,6 +1416,32 @@
       if (preset) preset.checked = false;
       chooseTimer();
       savePreferences();
+    });
+    // Restore the defaults in the markup. Saved presets and playback are kept.
+    function resetSettings() {
+      volume.value = volume.defaultValue;
+      updateVolume();
+      document.querySelector('.views input').checked = true;
+      updateView();
+      customMinutes = undefined;
+      minutesInput.value = '';
+      const off = options.querySelector('input');
+      // Leave the running clock alone if there is no timer to clear.
+      if (!off.checked) {
+        off.checked = true;
+        chooseTimer();
+      }
+      // Also clear the depth and speed hidden behind a pure noise.
+      for (const color of colors) setMotion(color);
+      const mix = {};
+      for (const { slider, enabled } of layers) {
+        mix[slider.id] = { volume: Number(slider.defaultValue), enabled: enabled.defaultChecked };
+      }
+      // This also dismisses a shared link and saves the preferences.
+      applyMix(mix);
+    }
+    document.querySelector('#reset').addEventListener('click', () => {
+      if (confirm('Reset the mix, volume, timer and view to their defaults?\n\nYour saved presets are kept.')) resetSettings();
     });
     toggle.addEventListener('click', () => {
       if (toggle.hasAttribute('aria-disabled')) return;
