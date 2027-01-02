@@ -74,6 +74,8 @@
     .scene canvas:not(.sky), .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
     /* A double-width strip, cut off at the far shore. */
     .scene canvas.clouds { width: 200%; height: 52%; }
+    /* Dims the scenery but not the stars, which are drawn above it. */
+    .night { position: absolute; inset: 0; background: #0d0b24; opacity: 0; }
     .glow { fill: url(#sunGlow); opacity: .5; }
     .birds { fill: none; stroke: #3b2338; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transform: translateX(-90px); }
     .birds path { transform-box: fill-box; transform-origin: center; }
@@ -112,6 +114,7 @@
       .clouds { animation: drift 120s linear infinite var(--motion); }
       .water { animation: sway 5s ease-in-out infinite alternate var(--motion); }
       .water.second { animation-duration: 7s; animation-delay: -3.5s; animation-direction: alternate-reverse; }
+      .night { animation: nightfall 150s ease-in-out infinite var(--motion); }
       .glow { animation: glow 7s ease-in-out infinite alternate var(--motion); }
       .birds { animation: fly 48s linear infinite var(--motion); }
       .birds path { animation: flap .55s ease-in-out infinite alternate var(--motion); }
@@ -133,6 +136,8 @@
       from { transform: translateX(-.9%); opacity: .55; }
       to { transform: translateX(.9%); opacity: 1; }
     }
+    /* Start and end at full brightness, with a pause at dusk and at night. */
+    @keyframes nightfall { 0%, 10%, 95%, to { opacity: 0; } 45%, 60% { opacity: .6; } }
     @keyframes glow { from { opacity: .25; } to { opacity: .9; } }
     /* The flock waits offscreen between crossings. */
     @keyframes fly {
@@ -383,6 +388,7 @@
       <canvas class="ridges" width="1440" height="600"></canvas>
       <canvas class="water" width="1440" height="600"></canvas>
       <canvas class="water second" width="1440" height="600"></canvas>
+      <div class="night"></div>
       <svg viewBox="0 0 720 300">
         <defs>
           <path id="star" d="M0-5 1-1 4 0 1 1 0 5-1 1-4 0-1-1Z"/>
